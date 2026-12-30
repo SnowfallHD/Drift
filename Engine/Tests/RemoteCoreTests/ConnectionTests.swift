@@ -91,3 +91,11 @@ func liveTunnelBinding() async throws {
     }
     throw LinkError.timeout
 }
+
+@Test func pairingCodeBindsOnlyTailAddresses() throws {
+    let key = try PairingKey()
+    let code = try PairingCode(address: TailAddress("100.73.1.9"), key: key)
+    #expect(try PairingCode(text: code.text) == code)
+    #expect(throws: LinkError.notPaired) { try PairingCode(text: code.text + "|extra") }
+    #expect(throws: LinkError.badAddress) { try PairingCode(text: "DRIFT1|10.1.0.1|" + key.encoded) }
+}

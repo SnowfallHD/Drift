@@ -1,0 +1,234 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		985959785319747668373CC6 /* Project */ = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2730; LastUpgradeCheck = 2730; };
+			buildConfigurationList = E7D1FE59799B28DD1744118E /* Project configs */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = EB814BE3CA3B78C0734C5605 /* Main */;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = ( 8E75EBBDB21505D2F18439F4 /* Engine */ );
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 4EDC8BFAFC6BD936B849F38C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = ( 8B4C82401C9C9ECEFE4D2553 /* Drift */, 3770A2CEA9C1F5C3A18D310D /* Drift Host */ );
+		};
+		EB814BE3CA3B78C0734C5605 /* Main */ = {
+			isa = PBXGroup;
+			children = ( 678BFA6AF48B17CDE7E32964 /* Viewer */, 4A823118B9BA8BAA2F47489C /* Host */, E3C4B39D6D5013477C98CD58 /* Shared */, 87E89ABB4C1C551FE08D355D /* Config */, 4EDC8BFAFC6BD936B849F38C /* Products */ );
+			sourceTree = "<group>";
+		};
+		4EDC8BFAFC6BD936B849F38C /* Products */ = {
+			isa = PBXGroup;
+			children = ( 140920B7E4FD9CA48873A7BD /* Drift.app */, ED5E13C5FEB1398E48907681 /* Drift Host.app */ );
+			name = Products;
+			sourceTree = "<group>";
+		};
+		87E89ABB4C1C551FE08D355D /* Config */ = {
+			isa = PBXGroup;
+			children = ( 88C25F14524582E01C16BD72 /* Drift.xcconfig */, 20445A11D9C2EEBAC002647D /* Phone.xcconfig */, 3AA542882F56358DC2D952EE /* Mac.xcconfig */ );
+			path = Config;
+			sourceTree = "<group>";
+		};
+		88C25F14524582E01C16BD72 /* Drift.xcconfig */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			path = Drift.xcconfig;
+			sourceTree = "<group>";
+		};
+		20445A11D9C2EEBAC002647D /* Phone.xcconfig */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			path = Phone.xcconfig;
+			sourceTree = "<group>";
+		};
+		3AA542882F56358DC2D952EE /* Mac.xcconfig */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			path = Mac.xcconfig;
+			sourceTree = "<group>";
+		};
+		678BFA6AF48B17CDE7E32964 /* Viewer */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources/Viewer;
+			sourceTree = "<group>";
+		};
+		4A823118B9BA8BAA2F47489C /* Host */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources/Host;
+			sourceTree = "<group>";
+		};
+		E3C4B39D6D5013477C98CD58 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources/Shared;
+			sourceTree = "<group>";
+		};
+		8E75EBBDB21505D2F18439F4 /* Engine */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Engine;
+		};
+		140920B7E4FD9CA48873A7BD /* Drift.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = "Drift.app";
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		52B201D40A0EC9D6C89FEB00 /* Drift RemoteCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8E75EBBDB21505D2F18439F4 /* Engine */;
+			productName = RemoteCore;
+		};
+		8AB468108EBEE4369C362B96 /* Drift link RemoteCore */ = {
+			isa = PBXBuildFile;
+			productRef = 52B201D40A0EC9D6C89FEB00 /* Drift RemoteCore */;
+		};
+		58DD7E47599BCA3F08764346 /* Drift Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (  );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EA8B728FDA5AC9BC44215779 /* Drift Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ( 8AB468108EBEE4369C362B96 /* Drift link RemoteCore */ );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC4F2426E73F704FD8D64C11 /* Drift Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (  );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8B4C82401C9C9ECEFE4D2553 /* Drift */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7047BAF46245DB730C254388 /* Drift configs */;
+			buildPhases = ( 58DD7E47599BCA3F08764346 /* Drift Sources */, EA8B728FDA5AC9BC44215779 /* Drift Frameworks */, CC4F2426E73F704FD8D64C11 /* Drift Resources */ );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = ( 678BFA6AF48B17CDE7E32964 /* Viewer */, E3C4B39D6D5013477C98CD58 /* Shared */ );
+			name = "Drift";
+			packageProductDependencies = ( 52B201D40A0EC9D6C89FEB00 /* Drift RemoteCore */ );
+			productName = "Drift";
+			productReference = 140920B7E4FD9CA48873A7BD /* Drift.app */;
+			productType = "com.apple.product-type.application";
+		};
+		ED5E13C5FEB1398E48907681 /* Drift Host.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = "Drift Host.app";
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		ED8625943735486D4C3364E2 /* Drift Host RemoteCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8E75EBBDB21505D2F18439F4 /* Engine */;
+			productName = RemoteCore;
+		};
+		DF55DCD341CE45982A01AF9C /* Drift Host link RemoteCore */ = {
+			isa = PBXBuildFile;
+			productRef = ED8625943735486D4C3364E2 /* Drift Host RemoteCore */;
+		};
+		3173662D9BBA99C33D39BDC6 /* Drift Host HostKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8E75EBBDB21505D2F18439F4 /* Engine */;
+			productName = HostKit;
+		};
+		AF138FD2943AE33B9F316EB8 /* Drift Host link HostKit */ = {
+			isa = PBXBuildFile;
+			productRef = 3173662D9BBA99C33D39BDC6 /* Drift Host HostKit */;
+		};
+		1162EEE861427A6AA7A57069 /* Drift Host Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (  );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B6835392E24A88F28E84FEAE /* Drift Host Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ( DF55DCD341CE45982A01AF9C /* Drift Host link RemoteCore */, AF138FD2943AE33B9F316EB8 /* Drift Host link HostKit */ );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC2F017E10E16F897941D0C3 /* Drift Host Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (  );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3770A2CEA9C1F5C3A18D310D /* Drift Host */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B8486B5383FD37BD0EA9595F /* Drift Host configs */;
+			buildPhases = ( 1162EEE861427A6AA7A57069 /* Drift Host Sources */, B6835392E24A88F28E84FEAE /* Drift Host Frameworks */, CC2F017E10E16F897941D0C3 /* Drift Host Resources */ );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = ( 4A823118B9BA8BAA2F47489C /* Host */, E3C4B39D6D5013477C98CD58 /* Shared */ );
+			name = "Drift Host";
+			packageProductDependencies = ( ED8625943735486D4C3364E2 /* Drift Host RemoteCore */, 3173662D9BBA99C33D39BDC6 /* Drift Host HostKit */ );
+			productName = "Drift Host";
+			productReference = ED5E13C5FEB1398E48907681 /* Drift Host.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E7D1FE59799B28DD1744118E /* Project configs */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( E20609128BE34B268B1C1700 /* Project Debug */, 06D9FAC4492C016BD6137653 /* Project Release */ );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E20609128BE34B268B1C1700 /* Project Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = { DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_TESTABILITY = YES; ONLY_ACTIVE_ARCH = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; };
+			name = Debug;
+		};
+		06D9FAC4492C016BD6137653 /* Project Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = { DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; SWIFT_COMPILATION_MODE = wholemodule; SWIFT_OPTIMIZATION_LEVEL = "-O"; };
+			name = Release;
+		};
+		7047BAF46245DB730C254388 /* Drift configs */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( 4881B28A00E1B54CD455CFDA /* Drift Debug */, 8641CFB40F35BF9EBAA82386 /* Drift Release */ );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4881B28A00E1B54CD455CFDA /* Drift Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 20445A11D9C2EEBAC002647D /* Phone.xcconfig */;
+			buildSettings = {};
+			name = Debug;
+		};
+		8641CFB40F35BF9EBAA82386 /* Drift Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 20445A11D9C2EEBAC002647D /* Phone.xcconfig */;
+			buildSettings = {};
+			name = Release;
+		};
+		B8486B5383FD37BD0EA9595F /* Drift Host configs */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( 87D900B0B493730008351CB1 /* Drift Host Debug */, 86FC819CAB914093F92B603D /* Drift Host Release */ );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		87D900B0B493730008351CB1 /* Drift Host Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 3AA542882F56358DC2D952EE /* Mac.xcconfig */;
+			buildSettings = {};
+			name = Debug;
+		};
+		86FC819CAB914093F92B603D /* Drift Host Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 3AA542882F56358DC2D952EE /* Mac.xcconfig */;
+			buildSettings = {};
+			name = Release;
+		};
+	};
+	rootObject = 985959785319747668373CC6 /* Project */;
+}

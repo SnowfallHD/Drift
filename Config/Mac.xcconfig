@@ -1,0 +1,10 @@
+#include "Drift.xcconfig"
+SDKROOT = macosx
+SUPPORTED_PLATFORMS = macosx
+MACOSX_DEPLOYMENT_TARGET = 14.0
+PRODUCT_NAME = Drift Host
+PRODUCT_BUNDLE_IDENTIFIER = io.github.SnowfallHD.Drift.Host
+INFOPLIST_KEY_CFBundleDisplayName = Drift Host
+INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
+INFOPLIST_KEY_NSScreenCaptureUsageDescription = Share the selected display with your paired iPhone while sharing is on.
+INFOPLIST_KEY_NSLocalNetworkUsageDescription = Accept incoming connections from your paired iPhone on Tailscale.

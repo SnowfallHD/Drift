@@ -1,0 +1,234 @@
+import SwiftUI
+import AppKit
+import ApplicationServices
+import CoreImage.CIFilterBuiltins
+import HostKit
+import RemoteCore
+
+@MainActor
+@Observable
+final class HostModel {
+    var status: Sharing.Status = .stopped
+    var ip: String?
+    var hasScreenAccess = false
+    var hasAccessibility = false
+    var control = false
+    var activity = false
+    var showPairing = false
+    var warning: String?
+    private var service: Sharing?
+    private let store = KeyStore(account: "host")
+    private var code: PairingCode?
+    private var generation = 0
+    var running: Bool { status == .starting || status == .ready || status == .connected }
+    var payload: String? { status == .ready && showPairing ? code?.text : nil }
+    var title: String {
+        switch status {
+        case .starting: "Starting…"
+        case .ready: "Waiting for iPhone"
+        case .connected: "iPhone connected"
+        case .stopped, .failed: "Sharing is off"
+        }
+    }
+
+    func refresh() async {
+        hasScreenAccess = CGPreflightScreenCaptureAccess()
+        hasAccessibility = AXIsProcessTrusted()
+        if !hasAccessibility { control = false }
+        let tunnel = try? await Tunnel.detect()
+        ip = tunnel?.address.value
+    }
+
+    func start() async {
+        guard !running else { return }
+        status = .starting
+        warning = nil
+        generation += 1
+        let attempt = generation
+        do {
+            guard CGPreflightScreenCaptureAccess() else { throw LinkError.unavailable }
+            let tunnel = try await Tunnel.detect()
+            guard generation == attempt else { return }
+            ip = tunnel.address.value
+            let key: PairingKey
+            if let existing = try store.load() { key = existing }
+            else {
+                key = try PairingKey()
+                try store.save(key)
+            }
+            code = PairingCode(address: tunnel.address, key: key)
+            let allowControl = control && AXIsProcessTrusted()
+            let shareActivity = activity
+            let service = Sharing(tunnel: tunnel, key: key) { [weak self] next in
+                guard let self, self.generation == attempt else { return }
+                self.status = next
+                if next != .ready { self.showPairing = false }
+                if case .failed(let error) = next {
+                    self.code = nil
+                    self.warning = error.localizedDescription
+                }
+            } serve: { link in
+                let session = DesktopSession(allowControl: allowControl, reportActivity: shareActivity)
+                try await session.run(link)
+            }
+            self.service = service
+            try service.start()
+        } catch {
+            guard generation == attempt else { return }
+            stop()
+            warning = error.localizedDescription
+        }
+    }
+
+    func stop() {
+        generation += 1
+        service?.stop()
+        service = nil
+        code = nil
+        showPairing = false
+        status = .stopped
+    }
+
+    func revoke() {
+        stop()
+        do {
+            try store.delete()
+            warning = "Pairing revoked. Start sharing to generate a new code."
+        } catch { warning = error.localizedDescription }
+    }
+
+    func permissions(screen: Bool) {
+        if screen { _ = CGRequestScreenCaptureAccess() }
+        let pane = screen ? "ScreenCapture" : "Accessibility"
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + pane) {
+            NSWorkspace.shared.open(url)
+        }
+    }
+}
+
+@main
+struct DriftHostApp: App {
+    @State private var host = HostModel()
+    var body: some Scene {
+        Window("Drift Host", id: "main") {
+            HostView(host: host)
+                .preferredColorScheme(.dark)
+                .onDisappear { host.stop() }
+                .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidResignActiveNotification)) { _ in host.stop() }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in host.stop() }
+        }
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
+    }
+}
+
+struct HostView: View {
+    @Bindable var host: HostModel
+    @Environment(\.scenePhase) private var phase
+    @State private var revoking = false
+    var body: some View {
+        VStack(spacing: 22) {
+            HStack(spacing: 10) {
+                DriftLogo().frame(width: 39, height: 39)
+                Text("Drift").font(.system(size: 27, weight: .bold, design: .rounded))
+                Text("HOST").overline().padding(.horizontal, 8).padding(.vertical, 5).instrumentPanel(radius: 7)
+                Spacer()
+                HStack(spacing: 7) {
+                    Circle().fill(host.running ? Color.signal : .muted).frame(width: 7, height: 7)
+                    Text(host.title).font(.system(size: 13, weight: .medium))
+                }
+            }
+            HStack(alignment: .top, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("THIS MAC").overline()
+                    accessRow("network", "Tailscale", host.ip ?? "Connect Tailscale", ready: host.ip != nil) {
+                        Task { await host.refresh() }
+                    }
+                    Divider()
+                    accessRow("rectangle.on.rectangle", "Screen Recording", host.hasScreenAccess ? "Allowed" : "Required to share",
+                              ready: host.hasScreenAccess) { host.permissions(screen: true) }
+                    Divider()
+                    accessRow("cursorarrow", "Accessibility", host.hasAccessibility ? "Allowed" : "Optional for control",
+                              ready: host.hasAccessibility) { host.permissions(screen: false) }
+                    Divider()
+                    Toggle("Allow keyboard and pointer", isOn: $host.control)
+                        .disabled(!host.hasAccessibility || host.running)
+                    Toggle("Show coding activity", isOn: $host.activity).disabled(host.running)
+                        .help("Share status from configured Codex and Claude Code hooks.")
+                }
+                .toggleStyle(.switch).controlSize(.small)
+                .padding(20).frame(width: 307, alignment: .leading).instrumentPanel()
+                VStack(spacing: 14) {
+                    if let payload = host.payload, let image = qr(payload) {
+                        Image(decorative: image, scale: 1)
+                            .resizable().interpolation(.none).frame(width: 188, height: 188)
+                            .padding(16).background(.white, in: .rect(cornerRadius: 18))
+                        Text("Scan in Drift on your iPhone. Keep this code private.")
+                            .foregroundStyle(.muted).multilineTextAlignment(.center)
+                        Button("Hide code") { host.showPairing = false }
+                    } else {
+                        Spacer()
+                        Image(systemName: host.status == .connected ? "iphone.radiowaves.left.and.right" : "qrcode.viewfinder")
+                            .font(.system(size: 43, weight: .light)).foregroundStyle(.signal).frame(height: 58)
+                        Text(host.status == .connected ? (host.control ? "Remote control" : "View only") : "Pair your iPhone")
+                            .font(.system(size: 20, weight: .semibold))
+                        Text(host.status == .connected ? "Your desktop is visible on the paired phone." :
+                              "Connect both devices to Tailscale. Start sharing, then scan the code in Drift.")
+                            .foregroundStyle(.muted).multilineTextAlignment(.center).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                        if host.status != .connected {
+                            Button("Show pairing code") { host.showPairing = true }.disabled(host.status != .ready)
+                                .buttonStyle(.bordered).controlSize(.large)
+                        }
+                        Spacer()
+                    }
+                }
+                .frame(width: 230).frame(maxHeight: .infinity).padding(.horizontal, 14)
+            }.fixedSize(horizontal: false, vertical: true)
+            if let warning = host.warning {
+                Text(warning).foregroundStyle(.amber).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack(spacing: 20) {
+                Button("Revoke pairing…") { revoking = true }.buttonStyle(.plain).foregroundStyle(.muted)
+                    .confirmationDialog("Stop sharing and revoke the pairing key?", isPresented: $revoking) {
+                        Button("Revoke pairing", role: .destructive) { host.revoke() }
+                    } message: { Text("Every phone using this key will need to pair again.") }
+                Spacer()
+                Button {
+                    if host.running { host.stop() } else { Task { await host.start() } }
+                } label: {
+                    Label(host.running ? "Stop sharing" : "Start sharing", systemImage: host.running ? "stop.fill" : "play.fill")
+                }
+                .buttonStyle(DriftButton(destructive: host.running)).frame(width: 238)
+                .disabled(!host.running && (host.ip == nil || !host.hasScreenAccess))
+            }
+        }
+        .frame(width: 587)
+        .padding(30).padding(.top, 12).background(DriftBackground()).tint(.signal)
+        .task { await host.refresh() }
+        .onChange(of: phase) { _, next in
+            if next == .active { Task { await host.refresh() } }
+            else { host.showPairing = false }
+        }
+    }
+
+    func accessRow(_ icon: String, _ title: String, _ detail: String, ready: Bool, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).font(.system(size: 17)).frame(width: 21).foregroundStyle(.muted)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).fontWeight(.semibold)
+                Text(detail).font(.caption).foregroundStyle(.muted)
+            }
+            Spacer()
+            if ready { Image(systemName: "checkmark.circle.fill").foregroundStyle(.signal) }
+            else { Button(title == "Tailscale" ? "Check" : "Settings", action: action) }
+        }
+    }
+
+    func qr(_ value: String) -> CGImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(value.utf8)
+        filter.correctionLevel = "M"
+        guard let image = filter.outputImage else { return nil }
+        return CIContext().createCGImage(image, from: image.extent)
+    }
+}
