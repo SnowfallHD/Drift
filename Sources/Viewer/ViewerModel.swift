@@ -1,5 +1,6 @@
 import RemoteCore
 import SwiftUI
+import WidgetKit
 
 struct SavedMac: Codable, Identifiable, Equatable {
     let id: UUID
@@ -32,7 +33,11 @@ final class ViewerModel {
     var name = ""
     var problem: String?
     var tunnelAvailable = false
-    var saved: [SavedMac] = []
+    private(set) var saved: [SavedMac] = []
+    private(set) var selectedID: UUID?
+    var selectedMac: SavedMac? { saved.first { $0.id == selectedID } ?? saved.first }
+    private(set) var widgetMacs: [WidgetMac] = []
+    var lastReading: SystemReading? { widgetMacs.first { $0.id == selectedMac?.id }?.last }
     var info: SessionInfo?
     var activities: [AgentStatus]?
     private(set) var readings: [SystemReading] = []
@@ -75,10 +80,15 @@ final class ViewerModel {
     @ObservationIgnored private var button: UInt8 = 0
     @ObservationIgnored private var newPairing: PairingCode?
     @ObservationIgnored private var advertised: StreamRequest?
+    @ObservationIgnored private var sessionMac: UUID?
+    @ObservationIgnored private var lastWrite: ContinuousClock.Instant?
 
     init() {
         if let data = UserDefaults.standard.data(forKey: "pairedMacs"),
            let saved = try? JSONDecoder().decode([SavedMac].self, from: data) { self.saved = saved }
+        selectedID = UserDefaults.standard.string(forKey: "selectedMac").flatMap(UUID.init(uuidString:))
+        widgetMacs = WidgetStore.read()
+        syncWidgets()
         if let value = UserDefaults.standard.string(forKey: "quality"), let preference = Quality(rawValue: value) {
             quality = preference
         }
@@ -88,11 +98,48 @@ final class ViewerModel {
         tunnelAvailable = (try? await Tunnel.detect()) != nil
     }
 
+    func select(_ mac: SavedMac) {
+        selectedID = mac.id
+        UserDefaults.standard.set(mac.id.uuidString, forKey: "selectedMac")
+        syncWidgets()
+    }
+
+    private func syncWidgets(removing: Bool = false) {
+        let previous = widgetMacs
+        let selected = selectedMac?.id
+        let profiles = saved.filter { $0.id == selected } + saved.filter { $0.id != selected }
+        let next = profiles.map { mac in
+            let alias = mac.name.contains(mac.address) ? "My Mac" : mac.name
+            let prior = previous.first { $0.id == mac.id }?.last
+            let latest = (sessionMac == mac.id && phase == .live) ? readings.last : nil
+            return WidgetMac(id: mac.id, name: alias, last: latest ?? prior)
+        }
+        guard next != previous else { return }
+        do {
+            try WidgetStore.write(next)
+            widgetMacs = next
+            lastWrite = .now
+        } catch {
+            // An obsolete widget can never authorize a connection. Also discard its cached label.
+            if removing {
+                widgetMacs = next
+                try? WidgetStore.write([])
+                problem = "Pairing removed. Open Drift again to refresh the widgets."
+            }
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetStore.kind)
+    }
+
     func forget(_ mac: SavedMac) {
         do {
             try KeyStore(account: mac.id.uuidString).delete()
             saved.removeAll { $0.id == mac.id }
+            if selectedID == mac.id {
+                selectedID = nil
+                UserDefaults.standard.removeObject(forKey: "selectedMac")
+            }
             storeProfiles()
+            syncWidgets(removing: true)
         } catch { problem = error.localizedDescription }
     }
 
@@ -103,7 +150,9 @@ final class ViewerModel {
             try KeyStore(account: entry.id.uuidString).save(code.key)
             saved.removeAll { $0.id == entry.id }
             saved.insert(entry, at: 0)
+            sessionMac = entry.id
             storeProfiles()
+            select(entry)
         } catch { note = "Connected for this session. Set a device passcode to save this Mac." }
     }
 
@@ -127,6 +176,10 @@ final class ViewerModel {
         self.name = name
         phase = .connecting
         if case .sharing = login { sharing = true }
+        if case .saved(let mac) = login {
+            sessionMac = mac.id
+            select(mac)
+        }
         let token = epoch
         session = Task { [weak self] in
             guard let self else { return }
@@ -219,6 +272,10 @@ final class ViewerModel {
                     guard sample.valid else { throw LinkError.invalidMessage }
                     readings.append(SystemReading(date: .now, sample: sample))
                     if readings.count > 30 { readings.removeFirst() }
+                    if sessionMac != nil, phase == .live,
+                       readings.count == 1 || (lastWrite?.duration(to: .now) ?? .seconds(60)) >= .seconds(60) {
+                        syncWidgets()
+                    }
                 case .pong(let id):
                     guard let ping = pendingPing, id == ping.id else { continue }
                     pendingPing = nil
@@ -250,6 +307,7 @@ final class ViewerModel {
             phase = .live
             UIApplication.shared.isIdleTimerDisabled = true
             if let code = newPairing { newPairing = nil; save(code) }
+            if sessionMac != nil, !readings.isEmpty { syncWidgets() }
         }
         framesInSecond += 1
     }
@@ -334,6 +392,8 @@ final class ViewerModel {
     }
 
     func disconnect() {
+        if phase == .live, sessionMac != nil { syncWidgets() }
+        sessionMac = nil
         epoch += 1
         session?.cancel()
         session = nil

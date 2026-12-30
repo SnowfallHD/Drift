@@ -1,0 +1,11 @@
+#include "Drift.xcconfig"
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+IPHONEOS_DEPLOYMENT_TARGET = 17.4
+TARGETED_DEVICE_FAMILY = 1
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+DRIFT_APP_ID = io.github.SnowfallHD.Drift
+DRIFT_APP_ID[config=Release] = ai.kryden.drift
+DRIFT_GROUP = group.$(DRIFT_APP_ID)
+CODE_SIGN_ENTITLEMENTS = Config/WidgetGroup.entitlements

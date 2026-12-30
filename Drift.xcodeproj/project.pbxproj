@@ -18,22 +18,22 @@
 			productRefGroup = 4EDC8BFAFC6BD936B849F38C /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = ( 8B4C82401C9C9ECEFE4D2553 /* Drift */, 3770A2CEA9C1F5C3A18D310D /* Drift Host */ );
+			targets = ( 8B4C82401C9C9ECEFE4D2553 /* Drift */, 3770A2CEA9C1F5C3A18D310D /* Drift Host */, A0E400000000000000000001 /* DriftWidgets */ );
 		};
 		EB814BE3CA3B78C0734C5605 /* Main */ = {
 			isa = PBXGroup;
-			children = ( 678BFA6AF48B17CDE7E32964 /* Viewer */, 4A823118B9BA8BAA2F47489C /* Host */, E3C4B39D6D5013477C98CD58 /* Shared */, 87E89ABB4C1C551FE08D355D /* Config */, 4EDC8BFAFC6BD936B849F38C /* Products */ );
+			children = ( 678BFA6AF48B17CDE7E32964 /* Viewer */, A0E400000000000000000002 /* Widgets */, A0E400000000000000000003 /* WidgetSupport */, 4A823118B9BA8BAA2F47489C /* Host */, E3C4B39D6D5013477C98CD58 /* Shared */, 87E89ABB4C1C551FE08D355D /* Config */, 4EDC8BFAFC6BD936B849F38C /* Products */ );
 			sourceTree = "<group>";
 		};
 		4EDC8BFAFC6BD936B849F38C /* Products */ = {
 			isa = PBXGroup;
-			children = ( 140920B7E4FD9CA48873A7BD /* Drift.app */, ED5E13C5FEB1398E48907681 /* Drift Host.app */ );
+			children = ( 140920B7E4FD9CA48873A7BD /* Drift.app */, ED5E13C5FEB1398E48907681 /* Drift Host.app */, A0E400000000000000000004 /* DriftWidgets.appex */ );
 			name = Products;
 			sourceTree = "<group>";
 		};
 		87E89ABB4C1C551FE08D355D /* Config */ = {
 			isa = PBXGroup;
-			children = ( 88C25F14524582E01C16BD72 /* Drift.xcconfig */, 20445A11D9C2EEBAC002647D /* Phone.xcconfig */, 3AA542882F56358DC2D952EE /* Mac.xcconfig */, 108F7639E21D5480B80B80C9 /* Phone.plist */ );
+			children = ( 88C25F14524582E01C16BD72 /* Drift.xcconfig */, 20445A11D9C2EEBAC002647D /* Phone.xcconfig */, 3AA542882F56358DC2D952EE /* Mac.xcconfig */, 108F7639E21D5480B80B80C9 /* Phone.plist */, A0E400000000000000000005 /* PhoneBase.xcconfig */, A0E400000000000000000006 /* Widgets.xcconfig */, A0E400000000000000000007 /* Widgets.plist */, A0E400000000000000000008 /* WidgetGroup.entitlements */ );
 			path = Config;
 			sourceTree = "<group>";
 		};
@@ -117,10 +117,10 @@
 		8B4C82401C9C9ECEFE4D2553 /* Drift */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7047BAF46245DB730C254388 /* Drift configs */;
-			buildPhases = ( 58DD7E47599BCA3F08764346 /* Drift Sources */, EA8B728FDA5AC9BC44215779 /* Drift Frameworks */, CC4F2426E73F704FD8D64C11 /* Drift Resources */ );
+			buildPhases = ( 58DD7E47599BCA3F08764346 /* Drift Sources */, EA8B728FDA5AC9BC44215779 /* Drift Frameworks */, CC4F2426E73F704FD8D64C11 /* Drift Resources */, A0E40000000000000000000E /* Embed App Extensions */ );
 			buildRules = ();
-			dependencies = ();
-			fileSystemSynchronizedGroups = ( 678BFA6AF48B17CDE7E32964 /* Viewer */, E3C4B39D6D5013477C98CD58 /* Shared */ );
+			dependencies = ( A0E40000000000000000000D /* Widget dependency */ );
+			fileSystemSynchronizedGroups = ( 678BFA6AF48B17CDE7E32964 /* Viewer */, A0E400000000000000000003 /* WidgetSupport */, E3C4B39D6D5013477C98CD58 /* Shared */ );
 			name = "Drift";
 			packageProductDependencies = ( 52B201D40A0EC9D6C89FEB00 /* Drift RemoteCore */ );
 			productName = "Drift";
@@ -235,6 +235,61 @@
 			buildSettings = {};
 			name = Release;
 		};
+		A0E400000000000000000001 /* DriftWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A0E400000000000000000013 /* Widget configs */;
+			buildPhases = ( A0E400000000000000000009 /* Widget Sources */, A0E40000000000000000000A /* Widget Frameworks */, A0E40000000000000000000B /* Widget Resources */ );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = ( A0E400000000000000000002 /* Widgets */, A0E400000000000000000003 /* WidgetSupport */, E3C4B39D6D5013477C98CD58 /* Shared */ );
+			name = DriftWidgets;
+			packageProductDependencies = ( A0E400000000000000000010 /* Widget RemoteCore */ );
+			productName = DriftWidgets;
+			productReference = A0E400000000000000000004 /* DriftWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A0E400000000000000000002 /* Widgets */ = { isa = PBXFileSystemSynchronizedRootGroup; path = Sources/Widgets; sourceTree = "<group>"; };
+		A0E400000000000000000003 /* WidgetSupport */ = { isa = PBXFileSystemSynchronizedRootGroup; path = Sources/WidgetSupport; sourceTree = "<group>"; };
+		A0E400000000000000000004 /* DriftWidgets.appex */ = { isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DriftWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A0E400000000000000000005 /* PhoneBase.xcconfig */ = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = PhoneBase.xcconfig; sourceTree = "<group>"; };
+		A0E400000000000000000006 /* Widgets.xcconfig */ = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Widgets.xcconfig; sourceTree = "<group>"; };
+		A0E400000000000000000007 /* Widgets.plist */ = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Widgets.plist; sourceTree = "<group>"; };
+		A0E400000000000000000008 /* WidgetGroup.entitlements */ = { isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = WidgetGroup.entitlements; sourceTree = "<group>"; };
+		A0E400000000000000000009 /* Widget Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A0E40000000000000000000A /* Widget Frameworks */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( A0E400000000000000000011 /* Widget link RemoteCore */ ); runOnlyForDeploymentPostprocessing = 0; };
+		A0E40000000000000000000B /* Widget Resources */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A0E40000000000000000000C /* Widget proxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 985959785319747668373CC6 /* Project */;
+			proxyType = 1;
+			remoteGlobalIDString = A0E400000000000000000001;
+			remoteInfo = DriftWidgets;
+		};
+		A0E40000000000000000000D /* Widget dependency */ = {
+			isa = PBXTargetDependency;
+			target = A0E400000000000000000001 /* DriftWidgets */;
+			targetProxy = A0E40000000000000000000C /* Widget proxy */;
+		};
+		A0E40000000000000000000E /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = ( A0E40000000000000000000F /* DriftWidgets.appex in Embed App Extensions */ );
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0E40000000000000000000F /* DriftWidgets.appex in Embed App Extensions */ = { isa = PBXBuildFile; fileRef = A0E400000000000000000004 /* DriftWidgets.appex */; settings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A0E400000000000000000010 /* Widget RemoteCore */ = { isa = XCSwiftPackageProductDependency; package = 8E75EBBDB21505D2F18439F4 /* Engine */; productName = RemoteCore; };
+		A0E400000000000000000011 /* Widget link RemoteCore */ = { isa = PBXBuildFile; productRef = A0E400000000000000000010 /* Widget RemoteCore */; };
+		A0E400000000000000000013 /* Widget configs */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( A0E400000000000000000014 /* Widgets Debug */, A0E400000000000000000015 /* Widgets Release */ );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A0E400000000000000000014 /* Widgets Debug */ = { isa = XCBuildConfiguration; baseConfigurationReference = A0E400000000000000000006 /* Widgets.xcconfig */; buildSettings = {}; name = Debug; };
+		A0E400000000000000000015 /* Widgets Release */ = { isa = XCBuildConfiguration; baseConfigurationReference = A0E400000000000000000006 /* Widgets.xcconfig */; buildSettings = {}; name = Release; };
 	};
 	rootObject = 985959785319747668373CC6 /* Project */;
 }

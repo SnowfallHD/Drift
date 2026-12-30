@@ -13,7 +13,7 @@ struct SessionView: View {
     @State private var lid = false
     @State private var panel: Panel?
     enum Panel: String, Identifiable {
-        case activity, help
+        case activity, system, help
         var id: String { rawValue }
     }
 
@@ -63,6 +63,7 @@ struct SessionView: View {
                 Color.night.ignoresSafeArea()
             } else {
                 switch item {
+                case .system: SystemActivityView(model: model)
                 case .activity: ActivityView(model: model)
                 case .help: Instructions()
                 }
@@ -268,6 +269,9 @@ struct SessionView: View {
         } label: { glyph("rectangle.split.2x1") }.accessibilityLabel("Layout")
         Menu {
             if verticalSizeClass == .compact { Text(model.name) }
+            if !model.sharing {
+                Button("System activity", systemImage: "chart.xyaxis.line") { show(.system) }
+            }
             if model.info != nil {
                 Menu("Picture quality", systemImage: "speedometer") {
                     Picker("Quality", selection: Binding(get: { model.quality }, set: { model.setQuality($0) })) {

@@ -45,7 +45,7 @@ struct PairingSheet: View {
                             .focused($focus, equals: .name).submitLabel(.go).onSubmit(submit)
                             .padding(16).instrumentPanel(radius: 15)
                         Toggle("Remember this Mac", isOn: $remember)
-                        Text("A saved pairing requires Face ID or your device passcode to reconnect.").font(.footnote).foregroundStyle(.muted)
+                        Text("Reconnecting requires Face ID or your device passcode. Drift widgets can show a saved Mac’s name and last shared system readings.").font(.footnote).foregroundStyle(.muted)
                         Button("Connect", action: submit).buttonStyle(DriftButton())
                     } else {
                         Text("Open Drift Host on your Mac. Select **Start sharing**, then **Show pairing code**.")
