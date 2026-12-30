@@ -8,7 +8,7 @@ import Testing
         #expect(try TailAddress(address).value == address)
     }
     for address in ["100.63.255.255", "100.128.0.0", "127.0.0.1", "100.100.100.100", "100.100.0.1",
-                    "10.0.0.1", "100.80.1", "100.080.1.1", "192.168.1.1", "100.65.2.1:5900", "example.com"] {
+                    "10.0.0.1", "100.80.1", "100.080.1.1", "100.73.1.9%en0", "192.168.1.1", "100.65.2.1:5900", "example.com"] {
         #expect(throws: LinkError.badAddress) { try TailAddress(address) }
     }
     #expect(TailAddress.isMagicDNS("my-mac.sample.ts.net"))

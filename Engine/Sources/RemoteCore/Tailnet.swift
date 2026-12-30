@@ -30,7 +30,8 @@ public enum LinkError: Error, LocalizedError, Equatable {
 public struct TailAddress: Equatable, Sendable, Hashable {
     public let value: String
     public init(_ string: String) throws {
-        guard let address = IPv4Address(string), address.debugDescription == string else {
+        guard let address = IPv4Address(string), address.interface == nil,
+              address.rawValue.map({ String($0) }).joined(separator: ".") == string else {
             throw LinkError.badAddress
         }
         let octets = Array(address.rawValue)
@@ -87,23 +88,16 @@ public struct Tunnel: Sendable {
     public let interface: NWInterface
 
     public static func detect() async throws -> Tunnel {
-        let monitor = NWPathMonitor()
-        let stream = AsyncStream<NWPath> { continuation in
-            monitor.pathUpdateHandler = { path in continuation.yield(path) }
-            monitor.start(queue: DispatchQueue(label: "Tunnel.discovery"))
+        // A general path monitor can omit packet tunnels (including on
+        // iOS Simulator). Resolve the specific interface from its scoped IP.
+        try Task.checkCancellation()
+        let tunnels = tunnelAddresses()
+        guard tunnels.count == 1, let (name, address) = tunnels.first,
+              let interface = IPv4Address(address.value + "%" + name)?.interface,
+              interface.name == name, interface.index == if_nametoindex(name) else {
+            throw LinkError.noTunnel
         }
-        defer { monitor.cancel() }
-        for await path in stream {
-            try Task.checkCancellation()
-            let interfaces = tunnelAddresses()
-            let candidates = path.availableInterfaces.compactMap { interface -> Tunnel? in
-                guard let ip = interfaces[interface.name] else { return nil }
-                return Tunnel(address: ip, interface: interface)
-            }
-            guard candidates.count == 1, let tunnel = candidates.first else { throw LinkError.noTunnel }
-            return tunnel
-        }
-        throw LinkError.noTunnel
+        return Tunnel(address: address, interface: interface)
     }
 
     // A CGNAT address alone is not evidence of a tailnet. Require both Tailscale
@@ -138,8 +132,14 @@ public struct Tunnel: Sendable {
               case let .hostPort(.ipv4(local), _) = path.localEndpoint,
               case let .hostPort(.ipv4(remote), _) = path.remoteEndpoint,
               local.rawValue == IPv4Address(address.value)?.rawValue,
-              (try? TailAddress(IPv4Address(remote.rawValue)?.debugDescription ?? "")) != nil,
-              Self.tunnelAddresses()[interface.name] == address else { return false }
-        return path.availableInterfaces.contains { $0.index == interface.index }
+              (try? TailAddress(remote.rawValue.map { String($0) }.joined(separator: "."))) != nil,
+              Self.tunnelAddresses()[interface.name] == address,
+              if_nametoindex(interface.name) == interface.index else { return false }
+        // requiredInterface pins the socket even when the general path's
+        // availableInterfaces list contains only the underlying Wi-Fi link.
+        for scope in [local.interface, remote.interface].compactMap({ $0 }) {
+            if scope.index != interface.index { return false }
+        }
+        return true
     }
 }
