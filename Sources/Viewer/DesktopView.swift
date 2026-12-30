@@ -60,7 +60,7 @@ struct DesktopView: View {
     private func updateSize(_ size: CGSize, zoom: CGFloat) {
         let screen = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive }?.screen
-        model.updateViewport(size: size, scale: displayScale * zoom, fps: screen?.maximumFramesPerSecond ?? 60)
+        model.updateViewport(size: size, scale: displayScale, zoom: zoom, fps: screen?.maximumFramesPerSecond ?? 60)
     }
 }
 

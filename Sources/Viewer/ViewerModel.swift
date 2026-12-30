@@ -52,6 +52,7 @@ final class ViewerModel {
     var actualControl: Bool {
         control && !viewOnly && ((phase == .live && waitingSince == nil) || phase == .practice)
     }
+    var waitingForDisplay: Bool { waitingSince != nil }
     var sessionActive: Bool { phase != .home }
 
     private(set) var frame: CGImage?
@@ -267,10 +268,11 @@ final class ViewerModel {
         }
     }
 
-    func updateViewport(size: CGSize, scale: CGFloat, fps: Int) {
+    func updateViewport(size: CGSize, scale: CGFloat, zoom: CGFloat, fps: Int) {
         guard size.width > 10, size.height > 10 else { return }
         viewport.width = min(16384, Int((size.width * scale).rounded()))
         viewport.height = min(16384, Int((size.height * scale).rounded()))
+        viewport.zoom = zoom > 1 ? Double(zoom) : nil
         viewport.refresh = max(1, min(fps, 120))
         scheduleResize()
     }

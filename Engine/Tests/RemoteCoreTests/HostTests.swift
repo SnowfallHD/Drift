@@ -29,3 +29,33 @@ import RemoteCore
     #expect(RemoteInput.code(.character("C")) == 8)
     #expect(RemoteInput.code(.tab) == 48)
 }
+
+@Test @MainActor func fitsSingleMacDisplayWithoutChangingItForPinch() {
+    typealias Mode = DisplayFit.Mode
+    let original = Mode(width: 1920, height: 1200, retina: true, refresh: 120)
+    let small = Mode(width: 1024, height: 640, retina: true, refresh: 120)
+    let laptop = Mode(width: 1280, height: 800, retina: true, refresh: 120)
+    let unsuitable = [
+        Mode(width: 1024, height: 640, retina: false, refresh: 120),
+        Mode(width: 1024, height: 640, retina: true, refresh: 60),
+        Mode(width: 1024, height: 768, retina: true, refresh: 120),
+        Mode(width: 896, height: 560, retina: true, refresh: 120)
+    ]
+    var request = StreamRequest(width: 1206, height: 820, refresh: 60, quality: .balanced)
+    #expect(DisplayFit.preferred(for: request, original: original, available: unsuitable) == original)
+    func choice() -> Mode {
+        DisplayFit.preferred(for: request, original: original, available: unsuitable + [small, laptop, original])
+    }
+    #expect(choice() == small)
+    request.zoom = 2
+    #expect(choice() == small)
+    #expect(request.configuration(sourceWidth: 2048, sourceHeight: 1280).width == 1920)
+    request.width = 2007
+    request.height = 1200
+    #expect(choice() == laptop)
+    request.width = 2853
+    request.height = 2007
+    #expect(choice() == original)
+    request.zoom = 6
+    #expect(!request.valid)
+}

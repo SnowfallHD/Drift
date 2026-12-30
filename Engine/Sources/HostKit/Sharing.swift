@@ -13,6 +13,7 @@ public final class Sharing {
     private var ingress: TunnelListener?
     private var pending: [UUID: Connection] = [:]
     private var active: Connection?
+    private var session: Task<Void, Error>?
     private var watch: Task<Void, Never>?
     private let tunnel: Tunnel
     private let key: PairingKey
@@ -83,6 +84,7 @@ public final class Sharing {
             pending[id] = nil
             if active === link {
                 active = nil
+                session = nil
                 if running { status(.ready) }
             }
         }
@@ -95,13 +97,21 @@ public final class Sharing {
             }
             active = link
             status(.connected)
-            try await serve(link)
+            let task = Task { [serve] in
+                try Task.checkCancellation()
+                try await serve(link)
+            }
+            session = task
+            try await task.value
         } catch {
             // Authentication and transport failures affect only this peer.
         }
     }
 
-    public func disconnect() { active?.close() }
+    public func disconnect() {
+        session?.cancel()
+        active?.close()
+    }
     public func stop(reason: LinkError? = nil) {
         running = false
         watch?.cancel()

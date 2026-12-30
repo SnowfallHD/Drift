@@ -39,6 +39,7 @@ final class ScreenStream {
     func configure(_ request: StreamRequest, control: Bool, link: Connection) async throws {
         guard request.valid else { throw LinkError.invalidMessage }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        try Task.checkCancellation()
         let id = request.display ?? CGMainDisplayID()
         guard let source = content.displays.first(where: { $0.displayID == id }) else { throw LinkError.unavailable }
         let screens = content.displays.enumerated().map { i, display in
@@ -54,6 +55,7 @@ final class ScreenStream {
         let next = SessionInfo(size: size, displays: screens, selected: id, canControl: control)
         guard info != next else { return }
         await stop()
+        try Task.checkCancellation()
         let config = SCStreamConfiguration()
         config.width = size.width
         config.height = size.height

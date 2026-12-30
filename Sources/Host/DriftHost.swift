@@ -14,6 +14,7 @@ final class HostModel {
     var hasAccessibility = false
     var control = false
     var activity = false
+    var fitDisplay = false
     var showPairing = false
     var warning: String?
     private var service: Sharing?
@@ -59,6 +60,7 @@ final class HostModel {
             code = PairingCode(address: tunnel.address, key: key)
             let allowControl = control && AXIsProcessTrusted()
             let shareActivity = activity
+            let shouldFit = fitDisplay
             let service = Sharing(tunnel: tunnel, key: key) { [weak self] next in
                 guard let self, self.generation == attempt else { return }
                 self.status = next
@@ -67,8 +69,10 @@ final class HostModel {
                     self.code = nil
                     self.warning = error.localizedDescription
                 }
-            } serve: { link in
-                let session = DesktopSession(allowControl: allowControl, reportActivity: shareActivity)
+            } serve: { [weak self] link in
+                let session = DesktopSession(allowControl: allowControl, reportActivity: shareActivity, fitDisplay: shouldFit) {
+                    self?.warning = "The display couldn’t be restored. Quit Drift Host to reset the temporary resolution."
+                }
                 try await session.run(link)
             }
             self.service = service
@@ -154,6 +158,13 @@ struct HostView: View {
                     Divider()
                     Toggle(isOn: $host.control) { Text("Allow keyboard and pointer").frame(maxWidth: .infinity, alignment: .leading) }
                         .disabled(!host.hasAccessibility || host.running)
+                    Toggle(isOn: $host.fitDisplay) { Text("Fit Mac resolution").frame(maxWidth: .infinity, alignment: .leading) }
+                        .disabled(host.running)
+                        .help("Use a smaller resolution on a single Mac display during the session. Windows may move.")
+                    if host.fitDisplay {
+                        Text("Temporarily resizes a single display. Windows may move.").font(.caption).foregroundStyle(.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Toggle(isOn: $host.activity) { Text("Show coding activity").frame(maxWidth: .infinity, alignment: .leading) }.disabled(host.running)
                         .help("Share status from configured Codex and Claude Code hooks.")
                 }
@@ -182,7 +193,7 @@ struct HostView: View {
                             .font(.system(size: 43, weight: .light)).foregroundStyle(.signal).frame(height: 58)
                         Text(host.status == .connected ? (host.control ? "Remote control" : "View only") : "Pair your iPhone")
                             .font(.system(size: 20, weight: .semibold))
-                        Text(host.status == .connected ? "Your desktop is visible on the paired phone." :
+                        Text(host.status == .connected ? "This iPhone is paired. Stop sharing to end its session." :
                               "Connect both devices to Tailscale. Start sharing, then scan the code in Drift.")
                             .foregroundStyle(.muted).multilineTextAlignment(.center).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                         if host.status != .connected {

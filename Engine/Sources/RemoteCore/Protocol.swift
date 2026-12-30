@@ -45,6 +45,8 @@ public struct StreamRequest: Sendable, Equatable, Codable {
     public var width, height, refresh: Int
     public var quality: Quality
     public var display: UInt32?
+    /// The unzoomed viewport determines desktop layout. Zoom changes video detail only.
+    public var zoom: Double?
     public init(width: Int, height: Int, refresh: Int, quality: Quality, display: UInt32? = nil) {
         self.width = width
         self.height = height
@@ -53,11 +55,11 @@ public struct StreamRequest: Sendable, Equatable, Codable {
         self.display = display
     }
     public var valid: Bool {
-        (1...16384).contains(width) && (1...16384).contains(height) && (1...240).contains(refresh)
+        (1...16384).contains(width) && (1...16384).contains(height) && (1...240).contains(refresh) && (1...5).contains(zoom ?? 1)
     }
 
     public func configuration(sourceWidth: Int, sourceHeight: Int) -> VideoSize {
-        let scale = min(Double(width) / Double(sourceWidth), Double(height) / Double(sourceHeight))
+        let scale = min(Double(width) / Double(sourceWidth), Double(height) / Double(sourceHeight)) * (zoom ?? 1)
         let cap = Double(quality.maxWidth) / Double(max(sourceWidth, sourceHeight))
         let factor = min(1, cap, max(0.25, scale))
         let w = max(2, Int(Double(sourceWidth) * factor) / 2 * 2)
