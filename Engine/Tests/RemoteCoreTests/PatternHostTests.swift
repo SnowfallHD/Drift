@@ -47,6 +47,8 @@ import RemoteCore
 @MainActor
 private final class Pattern {
     var clicks = 0, keystrokes = 0, frames = 0, pings = 0, starts = 0
+    var rightClicks = 0, scrolls = 0
+    var down = false
     var source: VideoSize?
     var cursor = CGPoint(x: 0.5, y: 0.5)
 
@@ -68,9 +70,13 @@ private final class Pattern {
                 switch event {
                 case .pointer(let x, let y, let buttons):
                     cursor = CGPoint(x: x, y: y)
-                    if buttons != 0 { clicks += 1 }
+                    if !down && buttons != 0 {
+                        clicks += 1
+                        if buttons == 4 { rightClicks += 1 }
+                    }
+                    down = buttons != 0
                 case .key, .text: keystrokes += 1
-                case .scroll: break
+                case .scroll: scrolls += 1
                 }
             case .ping(let seq):
                 pings += 1
@@ -81,7 +87,7 @@ private final class Pattern {
             let packets = try await encoder.encode(frame)
             for packet in packets { try await link.send(packet) }
             frames += 1
-            let text = "frames=\(frames) clicks=\(clicks) keys=\(keystrokes) pings=\(pings) configurations=\(starts) pixels=\(size.width)x\(size.height) cap=\(size.fps)"
+            let text = "frames=\(frames) clicks=\(clicks) keys=\(keystrokes) pings=\(pings) configurations=\(starts) pixels=\(size.width)x\(size.height) cap=\(size.fps) secondary=\(rightClicks) scrolls=\(scrolls) held=\(down)"
             try Data(text.utf8).write(to: report, options: .atomic)
         }
     }

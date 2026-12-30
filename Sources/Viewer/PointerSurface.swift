@@ -25,11 +25,10 @@ struct PointerSurface: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    final class Coordinator: NSObject {
         var owner: PointerSurface
         var dragging = false
         private var previous = CGPoint.zero
-        private var pinching = false
         private var scrolling = CGPoint.zero
         private var model: ViewerModel { owner.model }
         init(_ parent: PointerSurface) { self.owner = parent }
@@ -46,19 +45,19 @@ struct PointerSurface: UIViewRepresentable {
             let drag = UILongPressGestureRecognizer(target: self, action: #selector(held))
             drag.minimumPressDuration = 0.32
             drag.allowableMovement = 8
+            // A two-finger gesture must never click the remote desktop when
+            // its fingers lift. Only one recognizer can send events per touch.
+            right.require(toFail: scroll)
+            tap.require(toFail: drag)
             for recognizer in [tap, right, move, scroll, drag] as [UIGestureRecognizer] {
-                recognizer.delegate = self
                 view.addGestureRecognizer(recognizer)
             }
             if !owner.relative {
                 let pinch = UIPinchGestureRecognizer(target: self, action: #selector(zoom))
-                pinch.delegate = self
+                right.require(toFail: pinch)
+                tap.require(toFail: pinch)
                 view.addGestureRecognizer(pinch)
             }
-        }
-
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-            gestureRecognizer is UIPinchGestureRecognizer || other is UIPinchGestureRecognizer
         }
 
         @objc private func tapped(_ tap: UITapGestureRecognizer) {
@@ -72,7 +71,7 @@ struct PointerSurface: UIViewRepresentable {
         }
 
         @objc private func moved(_ pan: UIPanGestureRecognizer) {
-            guard let view = pan.view, pan.state == .began || pan.state == .changed, !pinching else { return }
+            guard let view = pan.view, pan.state == .began || pan.state == .changed else { return }
             let delta = pan.translation(in: view)
             pan.setTranslation(.zero, in: view)
             if let fit = owner.desktop {
@@ -114,7 +113,6 @@ struct PointerSurface: UIViewRepresentable {
         }
 
         @objc private func scrolled(_ pan: UIPanGestureRecognizer) {
-            guard !pinching else { pan.setTranslation(.zero, in: pan.view); return }
             if pan.state == .began { scrolling = .zero }
             guard pan.state == .began || pan.state == .changed else { return }
             let d = pan.translation(in: pan.view)
@@ -133,8 +131,7 @@ struct PointerSurface: UIViewRepresentable {
 
         @objc private func zoom(_ pinch: UIPinchGestureRecognizer) {
             guard let fit = owner.desktop else { return }
-            pinching = pinch.state == .began || pinch.state == .changed
-            if pinching {
+            if pinch.state == .began || pinch.state == .changed {
                 owner.transform?(fit.magnified(by: pinch.scale, anchor: pinch.location(in: pinch.view)))
                 pinch.scale = 1
             }
