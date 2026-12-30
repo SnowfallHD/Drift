@@ -30,7 +30,9 @@ import Testing
 }
 
 @Test func localSystemSamplerIsBounded() async throws {
-    let sampler = SystemSampler()
+    var stream = StreamRequest(width: 900, height: 600, refresh: 60, quality: .balanced)
+    stream.wantsSystemActivity = true
+    let sampler = try #require(SystemSampler(enabled: true, stream: stream))
     try await Task.sleep(for: .milliseconds(160))
     let sample = try #require(await sampler.sample())
     #expect(sample.valid)
@@ -39,4 +41,28 @@ import Testing
     #expect(sample.cpuPercent != nil)
     #expect(await sampler.sample() == nil)
     print("Sensor availability · battery temperature \(sample.batteryCelsius != nil), watts \(sample.watts != nil), charge \(sample.batteryPercent != nil)")
+}
+
+@Test func pairedSystemReadingRequiresBothPeers() async throws {
+    let key = try PairingKey()
+    let (viewer, host) = try await socketPair(clientKey: key, serverKey: key)
+    defer { viewer.close(); host.close() }
+
+    var stream = StreamRequest(width: 900, height: 600, refresh: 60, quality: .balanced)
+    #expect(SystemSampler(enabled: true, stream: stream) == nil)
+    stream.wantsSystemActivity = false
+    #expect(SystemSampler(enabled: true, stream: stream) == nil)
+    stream.wantsSystemActivity = true
+    try await viewer.send(Packet(request: .start(version: Packet.version, stream: stream)))
+    let request = try await host.readPacket(accepting: [.request])
+    guard case .start(_, let received) = try JSONDecoder().decode(Request.self, from: request.payload) else {
+        Issue.record("Missing stream start")
+        return
+    }
+    #expect(SystemSampler(enabled: false, stream: received) == nil)
+    let sampler = try #require(SystemSampler(enabled: true, stream: received))
+    let local = try #require(await sampler.sample())
+    try await host.send(Packet(response: .system(local)))
+    let response = try await viewer.readPacket(accepting: [.response])
+    #expect(try JSONDecoder().decode(Response.self, from: response.payload) == .system(local))
 }

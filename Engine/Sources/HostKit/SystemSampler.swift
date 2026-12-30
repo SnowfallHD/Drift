@@ -4,8 +4,13 @@ import RemoteCore
 
 /// Per authenticated stream. Meter requests cannot outpace the normal ping interval by much.
 actor SystemSampler {
-    private var baseline = CPUTicks.read()
+    private var baseline: CPUTicks?
     private var lastSample: ContinuousClock.Instant?
+
+    init?(enabled: Bool, stream: StreamRequest) {
+        guard enabled, stream.wantsSystemActivity == true else { return nil }
+        baseline = CPUTicks.read()
+    }
 
     func sample() -> SystemSample? {
         let now = ContinuousClock.now

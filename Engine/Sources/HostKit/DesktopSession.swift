@@ -56,7 +56,7 @@ public final class DesktopSession {
                     throw LinkError.incompatible
                 }
                 try await configure(stream, link: link)
-                if reportSystem && stream.wantsSystemActivity == true { sampler = SystemSampler() }
+                sampler = SystemSampler(enabled: reportSystem, stream: stream)
                 started = true
             case .resize(let stream) where started:
                 input.release()
