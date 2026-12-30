@@ -1,0 +1,425 @@
+import AVFoundation
+import RemoteCore
+import SwiftUI
+
+struct SavedMac: Codable, Identifiable, Equatable {
+    let id: UUID
+    let name: String
+    let address: String
+}
+
+enum LayoutChoice: String, CaseIterable {
+    case automatic = "Automatic", desktop = "Desktop", laptop = "Laptop", pad = "Trackpad"
+    var icon: String {
+        switch self {
+        case .automatic: "rectangle.2.swap"
+        case .desktop: "display"
+        case .laptop: "laptopcomputer"
+        case .pad: "rectangle.and.hand.point.up.left"
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class ViewerModel {
+    enum Phase: Equatable { case home, connecting, live, practice }
+    enum Login {
+        case host(PairingCode, remember: Bool)
+        case saved(SavedMac)
+        case sharing(address: String, password: String)
+    }
+    var phase: Phase = .home
+    var name = ""
+    var problem: String?
+    var tunnelAvailable = false
+    var saved: [SavedMac] = []
+    var info: SessionInfo?
+    var activities: [AgentStatus]?
+    var latency: Int?
+    var measuredFPS: Int?
+    var quality: Quality = .balanced
+    var layout: LayoutChoice = .automatic
+    var control = false
+    var viewOnly = false
+    var sharing = false
+    var screenSize = CGSize(width: 16, height: 10)
+    var pointer = CGPoint(x: 0.5, y: 0.5)
+    var modifiers: Modifiers = []
+    var note: String?
+    var practiceText = ""
+    var clicks = 0
+    var practiceScroll = 0
+    var actualControl: Bool { control && !viewOnly && (phase == .live || phase == .practice) }
+    var sessionActive: Bool { phase != .home }
+
+    @ObservationIgnored let video = AVSampleBufferDisplayLayer()
+    @ObservationIgnored let still = CALayer()
+    @ObservationIgnored private var epoch = 0
+    @ObservationIgnored private var socket: Connection?
+    @ObservationIgnored private var session: Task<Void, Never>?
+    @ObservationIgnored private var writer: Task<Void, Never>?
+    @ObservationIgnored private var resize: Task<Void, Never>?
+    @ObservationIgnored private var monitor: Task<Void, Never>?
+    @ObservationIgnored private var queue: AsyncStream<Request>.Continuation?
+    @ObservationIgnored private var viewport = StreamRequest(width: 1920, height: 1080, refresh: 60, quality: .balanced)
+    @ObservationIgnored private var lastResponse = ContinuousClock.now
+    @ObservationIgnored private var firstFrame = ContinuousClock.now
+    @ObservationIgnored private var framesInSecond = 0
+    @ObservationIgnored private var sampleWindow = ContinuousClock.now
+    @ObservationIgnored private var button: UInt8 = 0
+    @ObservationIgnored private var newPairing: PairingCode?
+    @ObservationIgnored private var advertised: StreamRequest?
+
+    init() {
+        video.videoGravity = .resizeAspect
+        still.contentsGravity = .resizeAspect
+        if let data = UserDefaults.standard.data(forKey: "pairedMacs"),
+           let saved = try? JSONDecoder().decode([SavedMac].self, from: data) { self.saved = saved }
+        if let value = UserDefaults.standard.string(forKey: "quality"), let preference = Quality(rawValue: value) {
+            quality = preference
+        }
+    }
+
+    func checkTunnel() async {
+        tunnelAvailable = (try? await Tunnel.detect()) != nil
+    }
+
+    func forget(_ mac: SavedMac) {
+        do {
+            try KeyStore(account: mac.id.uuidString).delete()
+            saved.removeAll { $0.id == mac.id }
+            storeProfiles()
+        } catch { problem = error.localizedDescription }
+    }
+
+    private func save(_ code: PairingCode) {
+        let existing = saved.first { $0.address == code.address.value }
+        let entry = SavedMac(id: existing?.id ?? UUID(), name: name, address: code.address.value)
+        do {
+            try KeyStore(account: entry.id.uuidString).save(code.key)
+            saved.removeAll { $0.id == entry.id }
+            saved.insert(entry, at: 0)
+            storeProfiles()
+        } catch { note = "Connected for this session. Set a device passcode to save this Mac." }
+    }
+
+    private func storeProfiles() {
+        if let data = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(data, forKey: "pairedMacs") }
+    }
+
+    func practice() {
+        disconnect()
+        name = "Practice"
+        phase = .practice
+        control = true
+        practiceText = ""
+        clicks = 0
+        practiceScroll = 0
+    }
+
+    func connect(_ login: Login, name: String) {
+        disconnect()
+        self.name = name
+        phase = .connecting
+        if case .sharing = login { sharing = true }
+        let token = epoch
+        session = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let tunnel = try await Tunnel.detect()
+                guard self.epoch == token else { return }
+                let host: TailAddress
+                var password: String?
+                var key: PairingKey?
+                switch login {
+                case .host(let code, let remember):
+                    host = code.address
+                    key = code.key
+                    if remember { self.newPairing = code }
+                case .saved(let mac):
+                    host = try TailAddress(mac.address)
+                    let saved = try await Task.detached { try KeyStore(account: mac.id.uuidString).load() }.value
+                    guard let saved else { throw LinkError.notPaired }
+                    key = saved
+                case .sharing(let address, let secret):
+                    host = try await TailAddress.resolve(address)
+                    guard VNCPassword.valid(secret) else { throw LinkError.vncPassword }
+                    password = secret
+                }
+                guard self.epoch == token else { return }
+                let connection = try Connection(mac: host, tunnel: tunnel, key: key)
+                self.socket = connection
+                try await connection.open()
+                try Task.checkCancellation()
+                try await self.run(connection, password: password, token: token)
+            } catch {
+                self.finish(token, error)
+            }
+        }
+    }
+
+    private func run(_ link: Connection, password: String?, token: Int) async throws {
+        guard epoch == token else { return }
+        let screen = try password.map { _ in try ScreenSharing(link: link) }
+        let (commands, continuation) = AsyncStream.makeStream(of: Request.self, bufferingPolicy: .bufferingOldest(256))
+        queue = continuation
+        if screen == nil {
+            viewport.quality = quality
+            advertised = viewport
+            continuation.yield(.start(version: Packet.version, stream: viewport))
+        }
+        writer = Task { [weak self] in
+            do {
+                for await request in commands {
+                    try Task.checkCancellation()
+                    if let screen {
+                        if case .input(let event) = request { try await screen.send(event) }
+                    } else { try await link.send(Packet(request: request)) }
+                }
+            } catch { self?.finish(token, error) }
+        }
+        startWatchdog(token: token)
+        if let screen, let password {
+            control = true
+            try await screen.run(password: password) { [weak self] image in
+                await self?.showStill(image, token: token)
+            }
+        } else {
+            try await receiveVideo(link, token: token)
+        }
+    }
+
+    private func receiveVideo(_ link: Connection, token: Int) async throws {
+        var format: CMFormatDescription?
+        while !Task.isCancelled {
+            let packet = try await link.readPacket(accepting: [.response, .format, .video])
+            guard epoch == token else { return }
+            lastResponse = .now
+            switch packet.kind {
+            case .response:
+                let response = try JSONDecoder().decode(Response.self, from: packet.payload)
+                switch response {
+                case .ready(let next):
+                    guard next.size.valid, next.displays.count <= 32,
+                          next.displays.contains(where: { $0.id == next.selected }) else { throw LinkError.invalidMessage }
+                    video.sampleBufferRenderer.flush()
+                    info = next
+                    control = next.canControl
+                    format = nil
+                    screenSize = CGSize(width: next.size.width, height: next.size.height)
+                case .activity(let updates): activities = Array(updates.prefix(16))
+                case .pong(let stamp):
+                    let now = DispatchTime.now().uptimeNanoseconds
+                    if now >= stamp { latency = Int((now - stamp) / 1_000_000) }
+                case .busy: throw ViewerError.busy
+                case .unavailable: throw LinkError.unavailable
+                case .incompatible: throw LinkError.incompatible
+                }
+            case .format:
+                guard let size = info?.size else { throw LinkError.invalidMessage }
+                format = try AVC.parseFormat(packet.payload, expected: size)
+            case .video:
+                guard let format else { throw LinkError.video }
+                let sample = try AVC.sample(packet.payload, format: format, time: CMClockGetTime(CMClockGetHostTimeClock()))
+                let renderer = video.sampleBufferRenderer
+                guard renderer.status != .failed else { throw LinkError.video }
+                renderer.enqueue(sample)
+                if phase == .connecting {
+                    for _ in 0..<100 where !video.isReadyForDisplay {
+                        try await Task.sleep(for: .milliseconds(10))
+                        guard epoch == token else { return }
+                        if renderer.status == .failed { throw LinkError.video }
+                    }
+                    guard video.isReadyForDisplay else { throw LinkError.video }
+                }
+                receivedFrame()
+            case .request: throw LinkError.invalidMessage
+            }
+        }
+    }
+
+    private func showStill(_ image: CGImage, token: Int) {
+        guard epoch == token else { return }
+        screenSize = CGSize(width: image.width, height: image.height)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        still.contents = image
+        CATransaction.commit()
+        receivedFrame()
+    }
+
+    private func receivedFrame() {
+        if phase == .connecting {
+            phase = .live
+            UIApplication.shared.isIdleTimerDisabled = true
+            if let code = newPairing { newPairing = nil; save(code) }
+        }
+        framesInSecond += 1
+    }
+
+    private func startWatchdog(token: Int) {
+        lastResponse = .now
+        firstFrame = .now
+        sampleWindow = .now
+        framesInSecond = 0
+        monitor = Task { [weak self] in
+            var tick = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, self.epoch == token, !Task.isCancelled else { return }
+                if (self.phase == .connecting && self.firstFrame.duration(to: .now) > .seconds(15)) ||
+                    (!self.sharing && self.lastResponse.duration(to: .now) > .seconds(15)) {
+                    self.finish(token, LinkError.timeout)
+                    return
+                }
+                let elapsed = self.sampleWindow.duration(to: .now).components
+                let seconds = Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
+                self.measuredFPS = Int((Double(self.framesInSecond) / max(seconds, 0.1)).rounded())
+                self.sampleWindow = .now
+                self.framesInSecond = 0
+                if !self.sharing && tick.isMultiple(of: 2) { self.emit(.ping(DispatchTime.now().uptimeNanoseconds)) }
+                tick += 1
+            }
+        }
+    }
+
+    func updateViewport(size: CGSize, scale: CGFloat, fps: Int) {
+        guard size.width > 10, size.height > 10 else { return }
+        viewport.width = min(16384, Int((size.width * scale).rounded()))
+        viewport.height = min(16384, Int((size.height * scale).rounded()))
+        viewport.refresh = max(1, min(fps, 120))
+        scheduleResize()
+    }
+
+    func selectDisplay(_ id: UInt32) {
+        viewport.display = id
+        scheduleResize()
+    }
+
+    func setQuality(_ value: Quality) {
+        quality = value
+        UserDefaults.standard.set(value.rawValue, forKey: "quality")
+        viewport.quality = value
+        scheduleResize()
+    }
+
+    private func scheduleResize() {
+        resize?.cancel()
+        guard let advertised, advertised != viewport, !sharing else { return }
+        resize = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, let self, self.queue != nil else { return }
+            self.advertised = self.viewport
+            self.emit(.resize(self.viewport))
+        }
+    }
+
+    private func emit(_ request: Request) {
+        if case .dropped = queue?.yield(request) {
+            // Never drop a release event silently if the transport stalls.
+            finish(epoch, LinkError.timeout)
+        }
+    }
+
+    private func finish(_ token: Int, _ error: Error) {
+        guard epoch == token else { return }
+        disconnect()
+        problem = (error as? LocalizedError)?.errorDescription ?? LinkError.connection.localizedDescription
+    }
+
+    func disconnect() {
+        epoch += 1
+        session?.cancel()
+        session = nil
+        writer?.cancel()
+        writer = nil
+        monitor?.cancel()
+        monitor = nil
+        resize?.cancel()
+        resize = nil
+        queue?.finish()
+        queue = nil
+        socket?.close()
+        socket = nil
+        newPairing = nil
+        advertised = nil
+        viewport.display = nil
+        video.sampleBufferRenderer.flush(removingDisplayedImage: true)
+        still.contents = nil
+        phase = .home
+        info = nil
+        activities = nil
+        problem = nil
+        note = nil
+        measuredFPS = nil
+        latency = nil
+        sharing = false
+        control = false
+        viewOnly = false
+        modifiers = []
+        layout = .automatic
+        button = 0
+        pointer = CGPoint(x: 0.5, y: 0.5)
+        screenSize = CGSize(width: 16, height: 10)
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    func pointerTo(_ p: CGPoint, mask: UInt8 = 0) {
+        guard actualControl else { return }
+        let safe = CGPoint(x: min(1, max(0, p.x)), y: min(1, max(0, p.y)))
+        pointer = safe
+        if phase == .practice && mask != 0 && button == 0 {
+            clicks += 1
+        }
+        button = mask
+        emit(.input(.pointer(x: safe.x, y: safe.y, buttons: mask)))
+    }
+
+    func releasePointer() {
+        if button != 0 { pointerTo(pointer) }
+    }
+
+    func click(_ point: CGPoint, right: Bool = false) {
+        pointerTo(point, mask: right ? 4 : 1)
+        pointerTo(point)
+    }
+
+    func scroll(dx: Int, dy: Int) {
+        guard actualControl else { return }
+        if phase == .practice { practiceScroll += dy }
+        emit(.input(.scroll(dx: min(2048, max(-2048, dx)), dy: min(2048, max(-2048, dy)))))
+    }
+
+    func key(_ key: Key, flags: Modifiers = []) {
+        guard actualControl else { return }
+        let combination = modifiers.union(flags)
+        modifiers = []
+        if phase == .practice {
+            switch key {
+            case .character(let s) where combination.subtracting(.shift).isEmpty:
+                practiceText.append(combination.contains(.shift) ? s.uppercased() : s)
+            case .backspace: if !practiceText.isEmpty { practiceText.removeLast() }
+            case .enter: practiceText += "\n"
+            case .space: practiceText += " "
+            case .tab: practiceText += "    "
+            case .escape: practiceText = ""
+            default: note = "Shortcut received"
+            }
+        }
+        emit(.input(.key(key, combination)))
+    }
+
+    func type(_ string: String) {
+        guard actualControl, !string.isEmpty else { return }
+        if !modifiers.isEmpty, string.count == 1 { key(.character(string)); return }
+        guard string.utf8.count <= 4096 else { note = "Send up to 4 KB of text at once."; return }
+        if phase == .practice { practiceText += string }
+        emit(.input(.text(string)))
+    }
+}
+
+enum ViewerError: LocalizedError {
+    case busy
+    var errorDescription: String? { "Another iPhone is connected. End that session before connecting here." }
+}

@@ -126,6 +126,7 @@ struct HostView: View {
     @Bindable var host: HostModel
     @Environment(\.scenePhase) private var phase
     @State private var revoking = false
+    @State private var manual = false
     var body: some View {
         VStack(spacing: 22) {
             HStack(spacing: 10) {
@@ -151,21 +152,30 @@ struct HostView: View {
                     accessRow("cursorarrow", "Accessibility", host.hasAccessibility ? "Allowed" : "Optional for control",
                               ready: host.hasAccessibility) { host.permissions(screen: false) }
                     Divider()
-                    Toggle("Allow keyboard and pointer", isOn: $host.control)
+                    Toggle(isOn: $host.control) { Text("Allow keyboard and pointer").frame(maxWidth: .infinity, alignment: .leading) }
                         .disabled(!host.hasAccessibility || host.running)
-                    Toggle("Show coding activity", isOn: $host.activity).disabled(host.running)
+                    Toggle(isOn: $host.activity) { Text("Show coding activity").frame(maxWidth: .infinity, alignment: .leading) }.disabled(host.running)
                         .help("Share status from configured Codex and Claude Code hooks.")
                 }
                 .toggleStyle(.switch).controlSize(.small)
                 .padding(20).frame(width: 307, alignment: .leading).instrumentPanel()
                 VStack(spacing: 14) {
                     if let payload = host.payload, let image = qr(payload) {
-                        Image(decorative: image, scale: 1)
-                            .resizable().interpolation(.none).frame(width: 188, height: 188)
-                            .padding(16).background(.white, in: .rect(cornerRadius: 18))
-                        Text("Scan in Drift on your iPhone. Keep this code private.")
-                            .foregroundStyle(.muted).multilineTextAlignment(.center)
-                        Button("Hide code") { host.showPairing = false }
+                        if manual {
+                            Text("Pairing key").font(.headline)
+                            Text(String(payload.split(separator: "|").last ?? ""))
+                                .font(.system(size: 15, design: .monospaced)).textSelection(.enabled)
+                                .privacySensitive().padding(14).instrumentPanel(radius: 15)
+                        } else {
+                            Image(decorative: image, scale: 1)
+                                .resizable().interpolation(.none).frame(width: 180, height: 180)
+                                .padding(16).background(.white, in: .rect(cornerRadius: 18))
+                        }
+                        Text("Keep this code private.").foregroundStyle(.muted)
+                        HStack {
+                            Button(manual ? "QR code" : "Manual key") { manual.toggle() }
+                            Button("Hide code") { host.showPairing = false }
+                        }
                     } else {
                         Spacer()
                         Image(systemName: host.status == .connected ? "iphone.radiowaves.left.and.right" : "qrcode.viewfinder")
@@ -176,7 +186,7 @@ struct HostView: View {
                               "Connect both devices to Tailscale. Start sharing, then scan the code in Drift.")
                             .foregroundStyle(.muted).multilineTextAlignment(.center).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                         if host.status != .connected {
-                            Button("Show pairing code") { host.showPairing = true }.disabled(host.status != .ready)
+                            Button("Show pairing code") { manual = false; host.showPairing = true }.disabled(host.status != .ready)
                                 .buttonStyle(.bordered).controlSize(.large)
                         }
                         Spacer()
