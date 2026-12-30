@@ -34,7 +34,7 @@ extension MacMetric: AppEnum {
 
 struct WidgetOptions: WidgetConfigurationIntent {
     static var title: LocalizedStringResource { "Mac activity" }
-    @Parameter(title: "Mac") var mac: MacChoice?
+    @Parameter(title: "Pinned Mac") var mac: MacChoice?
     @Parameter(title: "Featured reading", default: .cpu) var metric: MacMetric
 }
 
@@ -173,18 +173,36 @@ struct MacWidgetView: View {
     }
 
     private func stamp(_ date: Date) -> some View {
-        Label(date.formatted(date: .abbreviated, time: .shortened), systemImage: "clock")
-            .font(.caption2).foregroundStyle(.secondary)
-            .accessibilityLabel("Last reading \(date.formatted())")
+        HStack(spacing: 4) {
+            Image(systemName: "clock")
+            Text(date.formatted(date: .numeric, time: .shortened))
+        }
+        .font(.caption2.weight(.medium)).opacity(0.79)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Last reading \(date.formatted())")
     }
 
     private func featured(_ reading: SystemReading) -> some View {
         let metric = entry.metric
-        return VStack(alignment: .leading, spacing: 1) {
-            Label(metric.title, systemImage: metric.symbol)
-                .font(.caption.weight(.semibold)).foregroundStyle(metric.color)
-            Text(metric.formatted(reading.sample))
-                .font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
+        return HStack(spacing: 5) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(metric.title).font(.caption.weight(.semibold)).foregroundStyle(metric.color)
+                Text(metric.formatted(reading.sample))
+                    .font(.system(size: 31, weight: .semibold, design: .rounded)).monospacedDigit()
+            }
+            Spacer(minLength: 0)
+            ZStack {
+                if metric == .cpu || metric == .memory, let percent = metric.value(reading.sample) {
+                    Circle().stroke(metric.color.opacity(0.18), lineWidth: 4)
+                    Circle().trim(from: 0, to: percent / 100)
+                        .stroke(metric.color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                } else {
+                    Circle().fill(metric.color.opacity(0.13))
+                }
+                Image(systemName: metric.symbol).font(.subheadline.weight(.medium)).foregroundStyle(metric.color)
+            }
+            .frame(width: 37, height: 37).padding(2).accessibilityHidden(true)
         }
     }
 }

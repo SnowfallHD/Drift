@@ -24,18 +24,7 @@ struct SessionView: View {
                     Cover(model: model) { lid = false }
                 } else {
                     workspace(geo)
-                        .allowsHitTesting(model.phase != .connecting)
-                        .accessibilityHidden(model.phase == .connecting)
                         .background { TextInput(model: model, visible: $systemKeyboard).frame(width: 1, height: 1) }
-                }
-                if !lid && model.phase == .connecting {
-                    VStack(spacing: 15) {
-                        SignalArt(pairing: true).frame(maxWidth: 335, maxHeight: 205)
-                        Text("Connecting to \(model.name)").font(.headline).lineLimit(2)
-                        Button("Cancel") { model.disconnect() }.padding(10)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(DriftBackground())
                 }
             }
             .onChange(of: geo.size, initial: true) { _, _ in readOrientation() }
@@ -174,7 +163,7 @@ struct SessionView: View {
 
     @ViewBuilder private var detail: some View {
         if model.waitingForDisplay { Text("Updating…").foregroundStyle(.muted) }
-        else if !model.actualControl { Text("View only").foregroundStyle(.amber) }
+        else if !model.controlAvailable { Text("View only").foregroundStyle(.amber) }
         else if let latency = model.latency {
             Text("\(latency) ms").monospacedDigit().foregroundStyle(.muted)
         }
@@ -250,7 +239,7 @@ struct SessionView: View {
     private var keyboardButton: some View {
         Button { systemKeyboard.toggle() } label: { glyph(systemKeyboard ? "keyboard.chevron.compact.down" : "keyboard") }
             .accessibilityLabel(systemKeyboard ? "Dismiss keyboard" : "Show keyboard")
-            .disabled(!model.actualControl)
+            .disabled(!model.controlAvailable)
     }
 
     @ViewBuilder private var sessionMenus: some View {

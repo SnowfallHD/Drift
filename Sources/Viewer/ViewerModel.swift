@@ -30,6 +30,7 @@ final class ViewerModel {
         case sharing(address: String, password: String)
     }
     var phase: Phase = .home
+    var entering = false
     var name = ""
     var problem: String?
     var tunnelAvailable = false
@@ -57,7 +58,8 @@ final class ViewerModel {
     var practiceAction = ""
     var leftButtonDown: Bool { button == 1 }
     var practiceScroll = 0
-    var actualControl: Bool {
+    var actualControl: Bool { !entering && controlAvailable }
+    var controlAvailable: Bool {
         control && !viewOnly && ((phase == .live && waitingSince == nil) || phase == .practice)
     }
     var waitingForDisplay: Bool { waitingSince != nil }
@@ -163,6 +165,7 @@ final class ViewerModel {
     func practice() {
         disconnect()
         name = "Practice"
+        entering = true
         phase = .practice
         control = true
         practiceText = ""
@@ -174,6 +177,7 @@ final class ViewerModel {
     func connect(_ login: Login, name: String) {
         disconnect()
         self.name = name
+        entering = true
         phase = .connecting
         if case .sharing = login { sharing = true }
         if case .saved(let mac) = login {
@@ -412,6 +416,7 @@ final class ViewerModel {
         viewport.display = nil
         waitingSince = nil
         frame = nil
+        entering = false
         phase = .home
         info = nil
         activities = nil

@@ -15,15 +15,12 @@ struct DesktopView: View {
             let fit = DesktopFit(panel: geo.size, source: model.screenSize, zoom: zoom, offset: pan)
             ZStack {
                 Color.black
-                Group {
-                    if model.phase == .practice {
-                        PracticeDesktop(model: model)
-                    } else {
-                        DisplaySurface(model: model)
-                    }
-                }
-                .frame(width: fit.image.width, height: fit.image.height)
-                .position(x: fit.image.midX, y: fit.image.midY)
+                DesktopImage(model: model)
+                    // Only the copy in the moving bezel is visible until it reaches this exact frame.
+                    .opacity(model.entering ? 0 : 1)
+                    .frame(width: fit.image.width, height: fit.image.height)
+                    .anchorPreference(key: DesktopAnchor.self, value: .bounds) { model.entering ? $0 : nil }
+                    .position(x: fit.image.midX, y: fit.image.midY)
                 if model.actualControl {
                     // The host video may arrive a frame or more after the input.
                     // Keep the actual click target visible locally in the meantime.
@@ -75,6 +72,25 @@ struct DesktopView: View {
         let screen = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive }?.screen
         model.updateViewport(size: size, scale: displayScale, zoom: zoom, fps: screen?.maximumFramesPerSecond ?? 60)
+    }
+}
+
+/// The anchor vanishes with the workspace when the Duo lid is closed.
+struct DesktopAnchor: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+struct DesktopImage: View {
+    let model: ViewerModel
+    var body: some View {
+        if model.phase == .practice {
+            PracticeDesktop(model: model)
+        } else {
+            DisplaySurface(model: model)
+        }
     }
 }
 

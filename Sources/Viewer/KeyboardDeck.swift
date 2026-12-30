@@ -58,7 +58,7 @@ struct KeyboardDeck: View {
             }
         }
         .disabled(!model.actualControl)
-        .opacity(model.actualControl || model.phase == .connecting ? 1 : 0.45)
+        .opacity(model.controlAvailable || model.phase == .connecting ? 1 : 0.45)
     }
 }
 

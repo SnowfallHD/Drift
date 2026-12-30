@@ -6,8 +6,10 @@ struct SystemActivityView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSize
     @State private var selected = MacMetric.cpu
 
+    private var compact: Bool { verticalSize == .compact && !typeSize.isAccessibilitySize }
     private var session: Bool { model.phase == .live }
     private var practice: Bool { model.phase == .practice }
     private var readings: [SystemReading] {
@@ -17,14 +19,23 @@ struct SystemActivityView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            HStack {
+                Text("System activity").font(.headline).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 5)
+                Button("Done") { dismiss() }
+                    .font(.body.weight(.medium))
+                    .padding(.horizontal, 16).frame(minHeight: 38)
+                    .background(.thinMaterial, in: .capsule)
+            }
+            .padding(.horizontal, 18).padding(.vertical, compact ? 5 : 12)
             Group {
                 if phase != .active {
                     Color.night.ignoresSafeArea()
                 } else if let last = readings.last {
                     GeometryReader { geo in
                         ScrollView {
-                            VStack(alignment: .leading, spacing: 20) {
+                            VStack(alignment: .leading, spacing: compact ? 10 : 20) {
                                 header(last)
                                 let wide = geo.size.width >= 650 && !typeSize.isAccessibilitySize
                                 if wide {
@@ -37,7 +48,7 @@ struct SystemActivityView: View {
                                     detail(last.sample)
                                 }
                             }
-                            .frame(maxWidth: 960).padding(18).frame(maxWidth: .infinity)
+                            .frame(maxWidth: 960).padding(compact ? 12 : 18).frame(maxWidth: .infinity)
                         }.scrollBounceBehavior(.basedOnSize)
                     }
                 } else {
@@ -45,25 +56,24 @@ struct SystemActivityView: View {
                                            description: Text(emptyMessage))
                 }
             }
-            .background(DriftBackground())
-            .navigationTitle("System activity")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .privacySensitive()
         }
-        .privacySensitive()
+        .background(DriftBackground())
     }
 
     private var emptyMessage: String {
         if model.sharing { return "System readings require a connection through Drift Host." }
         if session { return "Readings usually arrive within a few seconds. If they don’t, update Drift Host and turn on Show system activity before starting sharing." }
-        return "Enable Show system activity in Drift Host before sharing. Save your Mac to keep its last reading here and in widgets."
+        return "Turn on “Show system activity” in Drift Host before sharing. Connect to this Mac to update the reading here and in widgets."
     }
 
     private func header(_ last: SystemReading) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let layout = compact ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+        return layout {
             HStack {
                 Text(session || practice ? model.name : (model.selectedMac?.name ?? "Mac"))
-                    .font(.system(.title, design: .rounded, weight: .bold)).lineLimit(2)
+                    .font(.system(compact ? .headline : .title, design: .rounded, weight: .bold)).lineLimit(2)
                 Spacer()
                 if practice {
                     Text("Simulated").foregroundStyle(Color.amber).font(.caption.bold())
@@ -95,25 +105,24 @@ struct SystemActivityView: View {
                 Button {
                     selected = metric
                 } label: {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: compact ? 5 : 8) {
                         HStack(spacing: 7) {
                             Image(systemName: metric.symbol).foregroundStyle(metric.color)
                             Text(metric.title).foregroundStyle(.white.opacity(0.83)).lineLimit(1).minimumScaleFactor(0.76)
                         }.font(.subheadline.weight(.medium))
-                        Text(metric.formatted(sample)).font(.system(.title, design: .rounded, weight: .semibold))
+                        Text(metric.formatted(sample)).font(.system(compact ? .title3 : .title, design: .rounded, weight: .semibold))
                             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                         if readings.count > 1 && metric.value(sample) != nil {
                             MiniGraph(values: readings.map { metric.value($0.sample) }, tint: metric.color)
-                                .frame(height: 44).accessibilityHidden(true)
+                                .frame(height: compact ? 29 : 44).accessibilityHidden(true)
                         } else {
                             Text(summary(metric, sample))
                                 .font(.caption).foregroundStyle(.muted).lineLimit(2).frame(minHeight: 32, alignment: .top)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(15)
+                    .padding(compact ? 10 : 15)
                     .background(.deck, in: .rect(cornerRadius: 22))
-                    .backgroundStyle(.clear)
                     .overlay {
                         RoundedRectangle(cornerRadius: 22)
                             .strokeBorder(active ? metric.color.opacity(0.82) : .line, lineWidth: active ? 1.5 : 1)
@@ -128,12 +137,12 @@ struct SystemActivityView: View {
 
     private func detail(_ sample: SystemSample) -> some View {
         let values = readings.compactMap { selected.value($0.sample) }
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: compact ? 10 : 14) {
             Label(selected.title, systemImage: selected.symbol)
                 .font(.headline).foregroundStyle(selected.color)
             if values.count > 1 {
                 MiniGraph(values: readings.map { selected.value($0.sample) }, tint: selected.color, grid: true)
-                    .frame(height: 115).accessibilityHidden(true)
+                    .frame(height: compact ? 75 : 115).accessibilityHidden(true)
                 HStack {
                     Text("Low \(display(values.min()))")
                     Spacer()
@@ -146,7 +155,7 @@ struct SystemActivityView: View {
                 .font(.subheadline).lineSpacing(2).foregroundStyle(.white.opacity(0.86))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(18).instrumentPanel()
+        .frame(maxWidth: .infinity, alignment: .leading).padding(compact ? 13 : 18).instrumentPanel()
     }
 
     private func display(_ value: Double?) -> String {
