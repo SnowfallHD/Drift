@@ -32,26 +32,17 @@ func testPattern(size: VideoSize, time: Int64 = 0) throws -> CaptureFrame {
     let formatPacket = try await viewer.readPacket(accepting: [.format])
     let video = try await viewer.readPacket(accepting: [.video])
     let format = try AVC.parseFormat(formatPacket.payload, expected: size)
-    let sample = try AVC.sample(video.payload, format: format, time: .zero)
-    #expect(sample.sampleAttachments.first?[.displayImmediately] as? Bool == true)
-    var session: VTDecompressionSession?
-    let attrs = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA] as CFDictionary
-    try #require(VTDecompressionSessionCreate(allocator: nil, formatDescription: format, decoderSpecification: nil,
-                                             imageBufferAttributes: attrs, outputCallback: nil, decompressionSessionOut: &session) == noErr)
-    let decoder = try #require(session)
-    defer { VTDecompressionSessionInvalidate(decoder) }
-    let matches: Bool = await withCheckedContinuation { done in
-        let status = VTDecompressionSessionDecodeFrame(decoder, sampleBuffer: sample, flags: [], infoFlagsOut: nil) { status, _, image, _, _ in
-            guard status == noErr, let image,
-                  CVPixelBufferGetWidth(image) == 1280, CVPixelBufferGetHeight(image) == 720 else { done.resume(returning: false); return }
-            CVPixelBufferLockBaseAddress(image, .readOnly)
-            defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
-            let p = CVPixelBufferGetBaseAddress(image)!.assumingMemoryBound(to: UInt8.self)
-            done.resume(returning: p[101] > 200 && p[102] < 40 && p[4001] < 40 && p[4002] > 200)
-        }
-        if status != noErr { done.resume(returning: false) }
-    }
-    #expect(matches)
+    let decoder = VideoDecoder()
+    await #expect(throws: LinkError.video) { try await decoder.decode(video.payload) }
+    try await decoder.configure(formatPacket.payload, expected: size)
+    let frame = try await decoder.decode(video.payload)
+    #expect(frame.width == size.width && frame.height == size.height)
+    // Use the same CGImage as the phone renderer. Sample both color bars.
+    let ctx = try #require(CGContext(data: nil, width: 8, height: 1, bitsPerComponent: 8, bytesPerRow: 32,
+                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    ctx.draw(frame, in: CGRect(x: 0, y: 0, width: 8, height: 1))
+    let p = try #require(ctx.data).assumingMemoryBound(to: UInt8.self)
+    #expect(p[4] < 40 && p[5] > 200 && p[24] > 200 && p[25] < 40)
     #expect(throws: LinkError.video) { try AVC.sample(Data([0,1,0,0,9]), format: format, time: .zero) }
     #expect(throws: LinkError.video) { try AVC.parseFormat(formatPacket.payload, expected: .init(width: 1280, height: 800, fps: 60)) }
 }

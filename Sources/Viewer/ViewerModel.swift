@@ -1,4 +1,3 @@
-import AVFoundation
 import RemoteCore
 import SwiftUI
 
@@ -50,11 +49,13 @@ final class ViewerModel {
     var practiceText = ""
     var clicks = 0
     var practiceScroll = 0
-    var actualControl: Bool { control && !viewOnly && (phase == .live || phase == .practice) }
+    var actualControl: Bool {
+        control && !viewOnly && ((phase == .live && waitingSince == nil) || phase == .practice)
+    }
     var sessionActive: Bool { phase != .home }
 
-    @ObservationIgnored let video = AVSampleBufferDisplayLayer()
-    @ObservationIgnored let still = CALayer()
+    private(set) var frame: CGImage?
+    private var waitingSince: ContinuousClock.Instant?
     @ObservationIgnored private var epoch = 0
     @ObservationIgnored private var socket: Connection?
     @ObservationIgnored private var session: Task<Void, Never>?
@@ -64,7 +65,6 @@ final class ViewerModel {
     @ObservationIgnored private var queue: AsyncStream<Request>.Continuation?
     @ObservationIgnored private var viewport = StreamRequest(width: 1920, height: 1080, refresh: 60, quality: .balanced)
     @ObservationIgnored private var lastResponse = ContinuousClock.now
-    @ObservationIgnored private var firstFrame = ContinuousClock.now
     @ObservationIgnored private var framesInSecond = 0
     @ObservationIgnored private var sampleWindow = ContinuousClock.now
     @ObservationIgnored private var button: UInt8 = 0
@@ -72,8 +72,6 @@ final class ViewerModel {
     @ObservationIgnored private var advertised: StreamRequest?
 
     init() {
-        video.videoGravity = .resizeAspect
-        still.contentsGravity = .resizeAspect
         if let data = UserDefaults.standard.data(forKey: "pairedMacs"),
            let saved = try? JSONDecoder().decode([SavedMac].self, from: data) { self.saved = saved }
         if let value = UserDefaults.standard.string(forKey: "quality"), let preference = Quality(rawValue: value) {
@@ -183,7 +181,7 @@ final class ViewerModel {
         if let screen, let password {
             control = true
             try await screen.run(password: password) { [weak self] image in
-                await self?.showStill(image, token: token)
+                await self?.present(image, token: token)
             }
         } else {
             try await receiveVideo(link, token: token)
@@ -191,7 +189,7 @@ final class ViewerModel {
     }
 
     private func receiveVideo(_ link: Connection, token: Int) async throws {
-        var format: CMFormatDescription?
+        var decoder: VideoDecoder?
         while !Task.isCancelled {
             let packet = try await link.readPacket(accepting: [.response, .format, .video])
             guard epoch == token else { return }
@@ -203,11 +201,12 @@ final class ViewerModel {
                 case .ready(let next):
                     guard next.size.valid, next.displays.count <= 32,
                           next.displays.contains(where: { $0.id == next.selected }) else { throw LinkError.invalidMessage }
-                    video.sampleBufferRenderer.flush()
+                    releasePointer()
+                    waitingSince = waitingSince ?? .now
+                    if info?.selected != next.selected { frame = nil }
                     info = next
                     control = next.canControl
-                    format = nil
-                    screenSize = CGSize(width: next.size.width, height: next.size.height)
+                    decoder = VideoDecoder()
                 case .activity(let updates): activities = Array(updates.prefix(16))
                 case .pong(let stamp):
                     let now = DispatchTime.now().uptimeNanoseconds
@@ -217,39 +216,23 @@ final class ViewerModel {
                 case .incompatible: throw LinkError.incompatible
                 }
             case .format:
-                guard let size = info?.size else { throw LinkError.invalidMessage }
-                format = try AVC.parseFormat(packet.payload, expected: size)
+                guard let decoder, let size = info?.size else { throw LinkError.invalidMessage }
+                try await decoder.configure(packet.payload, expected: size)
             case .video:
-                guard let format else { throw LinkError.video }
-                let sample = try AVC.sample(packet.payload, format: format, time: CMClockGetTime(CMClockGetHostTimeClock()))
-                let renderer = video.sampleBufferRenderer
-                guard renderer.status != .failed else { throw LinkError.video }
-                renderer.enqueue(sample)
-                if phase == .connecting {
-                    for _ in 0..<100 where !video.isReadyForDisplay {
-                        try await Task.sleep(for: .milliseconds(10))
-                        guard epoch == token else { return }
-                        if renderer.status == .failed { throw LinkError.video }
-                    }
-                    guard video.isReadyForDisplay else { throw LinkError.video }
-                }
-                receivedFrame()
+                guard let decoder else { throw LinkError.video }
+                let image = try await decoder.decode(packet.payload)
+                present(image, token: token)
             case .request: throw LinkError.invalidMessage
             }
         }
     }
 
-    private func showStill(_ image: CGImage, token: Int) {
-        guard epoch == token else { return }
-        screenSize = CGSize(width: image.width, height: image.height)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        still.contents = image
-        CATransaction.commit()
-        receivedFrame()
-    }
-
-    private func receivedFrame() {
+    private func present(_ image: CGImage, token: Int) {
+        guard epoch == token, viewport.display == nil || viewport.display == info?.selected else { return }
+        let size = CGSize(width: image.width, height: image.height)
+        if screenSize != size { screenSize = size }
+        frame = image
+        if waitingSince != nil { waitingSince = nil }
         if phase == .connecting {
             phase = .live
             UIApplication.shared.isIdleTimerDisabled = true
@@ -260,7 +243,7 @@ final class ViewerModel {
 
     private func startWatchdog(token: Int) {
         lastResponse = .now
-        firstFrame = .now
+        waitingSince = .now
         sampleWindow = .now
         framesInSecond = 0
         monitor = Task { [weak self] in
@@ -268,7 +251,7 @@ final class ViewerModel {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, self.epoch == token, !Task.isCancelled else { return }
-                if (self.phase == .connecting && self.firstFrame.duration(to: .now) > .seconds(15)) ||
+                if (self.waitingSince.map { $0.duration(to: .now) > .seconds(15) } ?? false) ||
                     (!self.sharing && self.lastResponse.duration(to: .now) > .seconds(15)) {
                     self.finish(token, LinkError.timeout)
                     return
@@ -293,6 +276,9 @@ final class ViewerModel {
     }
 
     func selectDisplay(_ id: UInt32) {
+        guard waitingSince == nil, let info, info.selected != id, info.displays.contains(where: { $0.id == id }) else { return }
+        releasePointer()
+        waitingSince = .now
         viewport.display = id
         scheduleResize()
     }
@@ -345,8 +331,8 @@ final class ViewerModel {
         newPairing = nil
         advertised = nil
         viewport.display = nil
-        video.sampleBufferRenderer.flush(removingDisplayedImage: true)
-        still.contents = nil
+        waitingSince = nil
+        frame = nil
         phase = .home
         info = nil
         activities = nil

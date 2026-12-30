@@ -21,7 +21,7 @@ struct SignalArt: View {
     context.scaleBy(x: unit, y: unit)
     let halo = GraphicsContext.Shading.radialGradient(
       Gradient(colors: [.signal.opacity(0.11), .signal.opacity(0)]),
-      center: .zero, startRadius: 1, endRadius: 154)
+      center: .zero, startRadius: 1, endRadius: 118)
     context.fill(Path(ellipseIn: CGRect(x: -160, y: -160, width: 320, height: 320)), with: halo)
     for radius: CGFloat in [52, 86, 112] {
       let circle = CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)

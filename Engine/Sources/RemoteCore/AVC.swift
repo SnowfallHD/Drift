@@ -1,5 +1,5 @@
 import Foundation
-import CoreMedia
+import VideoToolbox
 
 /// AVCC packets stay length-prefixed end-to-end. Format packets precede
 /// independent frames, including the first frame after a resolution change.
@@ -40,7 +40,60 @@ public enum AVC {
         let timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: time, decodeTimeStamp: .invalid)
         let sample = try CMSampleBuffer(dataBuffer: buffer, formatDescription: format, numSamples: 1,
                                         sampleTimings: [timing], sampleSizes: [data.count])
-        sample.sampleAttachments[0][.displayImmediately] = true
         return sample
+    }
+}
+
+/// Decode in stream order away from the UI thread. Keeping the latest image
+/// lets a still desktop survive a view replacement or a hinge transition
+/// without asking the sender for a fresh keyframe.
+public actor VideoDecoder {
+    private final class Session {
+        let format: CMFormatDescription
+        let decoder: VTDecompressionSession
+
+        init(_ format: CMFormatDescription) throws {
+            var session: VTDecompressionSession?
+            let attrs: [CFString: Any] = [
+                kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferIOSurfacePropertiesKey: [:]
+            ]
+            let status = VTDecompressionSessionCreate(
+                allocator: nil, formatDescription: format, decoderSpecification: nil,
+                imageBufferAttributes: attrs as CFDictionary, outputCallback: nil, decompressionSessionOut: &session)
+            guard status == noErr, let session else { throw LinkError.video }
+            self.format = format
+            decoder = session
+        }
+
+        deinit { VTDecompressionSessionInvalidate(decoder) }
+    }
+
+    private var session: Session?
+
+    public init() {}
+
+    public func configure(_ data: Data, expected: VideoSize) throws {
+        let format = try AVC.parseFormat(data, expected: expected)
+        if session?.format != format { session = try Session(format) }
+    }
+
+    public func decode(_ data: Data) async throws -> CGImage {
+        guard let session else { throw LinkError.video }
+        let dimensions = session.format.dimensions
+        let sample = try AVC.sample(data, format: session.format, time: CMClockGetTime(CMClockGetHostTimeClock()))
+        return try await withCheckedThrowingContinuation { result in
+            let status = VTDecompressionSessionDecodeFrame(
+                session.decoder, sampleBuffer: sample, flags: [._EnableAsynchronousDecompression], infoFlagsOut: nil
+            ) { status, _, buffer, _, _ in
+                var image: CGImage?
+                guard status == noErr, let buffer,
+                      CVPixelBufferGetWidth(buffer) == dimensions.width, CVPixelBufferGetHeight(buffer) == dimensions.height,
+                      VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &image) == noErr, let image
+                else { result.resume(throwing: LinkError.video); return }
+                result.resume(returning: image)
+            }
+            if status != noErr { result.resume(throwing: LinkError.video) }
+        }
     }
 }

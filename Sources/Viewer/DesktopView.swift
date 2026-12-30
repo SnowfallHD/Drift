@@ -1,5 +1,5 @@
 import SwiftUI
-import AVFoundation
+import UIKit
 import RemoteCore
 
 struct DesktopView: View {
@@ -47,33 +47,32 @@ struct DesktopView: View {
             .onChange(of: geo.size, initial: true) { _, size in
                 zoom = 1
                 pan = .zero
-                let screen = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-                    .first { $0.activationState == .foregroundActive }?.screen
-                model.updateViewport(size: size, scale: displayScale, fps: screen?.maximumFramesPerSecond ?? 60)
+                updateSize(size, zoom: 1)
+            }
+            .onChange(of: zoom) { _, level in updateSize(geo.size, zoom: level) }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { updateSize(geo.size, zoom: zoom) }
             }
         }
         .background(.black)
     }
+
+    private func updateSize(_ size: CGSize, zoom: CGFloat) {
+        let screen = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }?.screen
+        model.updateViewport(size: size, scale: displayScale * zoom, fps: screen?.maximumFramesPerSecond ?? 60)
+    }
 }
 
-private struct DisplaySurface: UIViewRepresentable {
+/// Only this view observes frames. SwiftUI may create or discard surfaces
+/// during a layout change, so each one draws from the same current image.
+private struct DisplaySurface: View {
     let model: ViewerModel
-    func makeUIView(context: Context) -> Surface { Surface(frame: .zero) }
-    func updateUIView(_ surface: Surface, context: Context) {
-        let layer: CALayer = model.sharing ? model.still : model.video
-        if layer.superlayer !== surface.layer {
-            layer.removeFromSuperlayer()
-            surface.layer.addSublayer(layer)
-            surface.setNeedsLayout()
-        }
-    }
-    final class Surface: UIView {
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            layer.sublayers?.forEach { $0.frame = bounds }
-            CATransaction.commit()
+    var body: some View {
+        if let frame = model.frame {
+            Image(decorative: frame, scale: 1).resizable().interpolation(.medium)
+        } else {
+            Color.black
         }
     }
 }
