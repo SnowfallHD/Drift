@@ -66,6 +66,7 @@ final class ViewerModel {
     @ObservationIgnored private var queue: AsyncStream<Request>.Continuation?
     @ObservationIgnored private var viewport = StreamRequest(width: 1920, height: 1080, refresh: 60, quality: .balanced)
     @ObservationIgnored private var lastResponse = ContinuousClock.now
+    @ObservationIgnored private var pendingPing: (id: UInt64, sent: ContinuousClock.Instant)?
     @ObservationIgnored private var framesInSecond = 0
     @ObservationIgnored private var sampleWindow = ContinuousClock.now
     @ObservationIgnored private var button: UInt8 = 0
@@ -209,9 +210,11 @@ final class ViewerModel {
                     control = next.canControl
                     decoder = VideoDecoder()
                 case .activity(let updates): activities = Array(updates.prefix(16))
-                case .pong(let stamp):
-                    let now = DispatchTime.now().uptimeNanoseconds
-                    if now >= stamp { latency = Int((now - stamp) / 1_000_000) }
+                case .pong(let id):
+                    guard let ping = pendingPing, id == ping.id else { continue }
+                    pendingPing = nil
+                    let elapsed = ping.sent.duration(to: .now).components
+                    latency = Int(elapsed.seconds * 1_000 + elapsed.attoseconds / 1_000_000_000_000_000)
                 case .busy: throw ViewerError.busy
                 case .unavailable: throw LinkError.unavailable
                 case .incompatible: throw LinkError.incompatible
@@ -262,7 +265,12 @@ final class ViewerModel {
                 self.measuredFPS = Int((Double(self.framesInSecond) / max(seconds, 0.1)).rounded())
                 self.sampleWindow = .now
                 self.framesInSecond = 0
-                if !self.sharing && tick.isMultiple(of: 2) { self.emit(.ping(DispatchTime.now().uptimeNanoseconds)) }
+                if !self.sharing && tick.isMultiple(of: 2) {
+                    // Only a sequence number crosses the wire. Keep the phone's clock local.
+                    let id = UInt64(tick)
+                    self.pendingPing = (id, .now)
+                    self.emit(.ping(id))
+                }
                 tick += 1
             }
         }
@@ -341,6 +349,7 @@ final class ViewerModel {
         problem = nil
         note = nil
         measuredFPS = nil
+        pendingPing = nil
         latency = nil
         sharing = false
         control = false

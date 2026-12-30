@@ -6,6 +6,7 @@ TARGETED_DEVICE_FAMILY = 1
 SUPPORTS_MACCATALYST = NO
 SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
 PRODUCT_BUNDLE_IDENTIFIER = io.github.SnowfallHD.Drift
+PRODUCT_BUNDLE_IDENTIFIER[config=Release] = ai.kryden.drift
 PRODUCT_NAME = Drift
 INFOPLIST_KEY_CFBundleDisplayName = Drift
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
