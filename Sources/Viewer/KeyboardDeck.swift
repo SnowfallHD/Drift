@@ -11,6 +11,7 @@ struct KeyboardDeck: View {
             let height = geo.size.height
             let large = width >= 540
             let showKeys = keyboard && height >= 246
+            let compactPad = width < 210 && !showKeys
             let side = large ? max(12, width * 0.052) : 7
             let keyboardHeight = max(156, min(large ? 278 : 255, height * 0.62))
             VStack(spacing: large ? 10 : 8) {
@@ -24,29 +25,37 @@ struct KeyboardDeck: View {
                             }
                         }
                 } else if height > 156 {
-                    Shortcuts(model: model, keyboard: showKeyboard).padding(.horizontal, 12)
+                    let columns: CGFloat = width >= 156 ? 3 : 2
+                    let keyWidth = (width - 12 - (columns - 1) * 6) / columns
+                    Shortcuts(model: model, keyboard: compactPad ? nil : showKeyboard,
+                              keyWidth: compactPad ? keyWidth : 44)
+                        .padding(.horizontal, compactPad ? 6 : 12)
                 }
                 HStack(spacing: 12) {
                     if large && showKeys {
                         ShortcutWing(model: model, left: true)
                         Spacer(minLength: 0)
                     }
-                    Trackpad(model: model, legend: !showKeys)
+                    Trackpad(model: model, legend: !showKeys, compact: compactPad)
                         .frame(maxWidth: large && showKeys ? width * 0.5 : .infinity)
                     if large && showKeys {
                         Spacer(minLength: 0)
                         ShortcutWing(model: model, left: false)
                     }
                 }
-                .padding(.horizontal, large ? 22 : 14)
+                .padding(.horizontal, compactPad ? 6 : large ? 22 : 14)
             }
-            .padding(.top, 12).padding(.bottom, 12)
+            .padding(.vertical, compactPad ? 6 : 12)
             .frame(width: width, height: height)
-            .background(
-                LinearGradient(colors: [Color(white: 0.225), Color(white: 0.16), Color(white: 0.22)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-            )
-            .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.18)).frame(height: 1) }
+            .background {
+                if compactPad {
+                    Color.night
+                } else {
+                    LinearGradient(colors: [Color(white: 0.225), Color(white: 0.16), Color(white: 0.22)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.18)).frame(height: 1) }
+                }
+            }
         }
         .disabled(!model.actualControl)
         .opacity(model.actualControl || model.phase == .connecting ? 1 : 0.45)
@@ -163,18 +172,24 @@ private struct Keycap: ButtonStyle {
 private struct Trackpad: View {
     let model: ViewerModel
     let legend: Bool
+    let compact: Bool
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 13)
-                .fill(LinearGradient(colors: [Color(white: 0.225), Color(white: 0.255)], startPoint: .top, endPoint: .bottom))
-                .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(.black.opacity(0.58), lineWidth: 1.2) }
+                .fill(LinearGradient(colors: compact ? [.white.opacity(0.11), .white.opacity(0.055)]
+                                                    : [Color(white: 0.225), Color(white: 0.255)],
+                                     startPoint: .top, endPoint: .bottom))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 13)
+                        .strokeBorder(compact ? .white.opacity(0.15) : .black.opacity(0.58), lineWidth: 1)
+                }
                 .shadow(color: .white.opacity(0.15), radius: 0, y: 1)
             if legend {
                 ViewThatFits(in: .vertical) {
                     VStack(spacing: 10) {
-                        Image(systemName: "hand.draw").font(.system(size: 28, weight: .light))
-                        Text("Trackpad").font(.headline)
-                        Text("Tap to click  ·  Two fingers to scroll").font(.caption)
+                        Image(systemName: "hand.draw").font(.system(size: compact ? 23 : 28, weight: .light))
+                        Text("Trackpad").font(compact ? .subheadline.weight(.medium) : .headline)
+                        if !compact { Text("Tap to click  ·  Two fingers to scroll").font(.caption) }
                     }.foregroundStyle(.white.opacity(0.65))
                     Text("Trackpad").font(.caption).foregroundStyle(.white.opacity(0.65))
                     Color.clear
@@ -205,6 +220,7 @@ private struct ShortcutWing: View {
 struct Shortcuts: View {
     let model: ViewerModel
     var keyboard: (() -> Void)?
+    var keyWidth: CGFloat = 44
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
@@ -228,11 +244,11 @@ struct Shortcuts: View {
         }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true)
     }
     private func special(_ text: String, _ key: Key, _ label: String) -> some View {
-        Button { model.key(key) } label: { Text(text).font(.body).frame(width: 44, height: 39) }
+        Button { model.key(key) } label: { Text(text).font(.body).frame(width: keyWidth, height: 39) }
             .buttonStyle(Keycap()).accessibilityLabel(label)
     }
     private func modifier(_ text: String, _ flag: Modifiers, _ label: String) -> some View {
-        Button { model.modifiers.formSymmetricDifference(flag) } label: { Text(text).font(.body).frame(width: 44, height: 39) }
+        Button { model.modifiers.formSymmetricDifference(flag) } label: { Text(text).font(.body).frame(width: keyWidth, height: 39) }
             .buttonStyle(Keycap(active: model.modifiers.contains(flag))).accessibilityLabel(label)
             .accessibilityAddTraits(model.modifiers.contains(flag) ? .isSelected : [])
     }

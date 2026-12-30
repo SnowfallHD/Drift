@@ -4,7 +4,8 @@ import RemoteCore
 
 struct DesktopView: View {
     let model: ViewerModel
-    @State private var zoom: CGFloat = 1
+    @Binding var zoom: CGFloat
+    let showFit: Bool
     @State private var pan = CGSize.zero
     @Environment(\.displayScale) private var displayScale
     @Environment(\.scenePhase) private var scenePhase
@@ -37,15 +38,12 @@ struct DesktopView: View {
                     zoom = next.zoom
                     pan = model.actualControl ? next.following(model.pointer).offset : next.offset
                 }
-                if zoom > 1 {
+                if showFit && zoom > 1 {
                     VStack {
                         Spacer()
                         HStack {
                             Spacer()
-                            Button {
-                                zoom = 1
-                                pan = .zero
-                            } label: {
+                            Button { zoom = 1 } label: {
                                 Label("Fit", systemImage: "arrow.down.right.and.arrow.up.left")
                                     .font(.caption.bold()).padding(12).background(.ultraThinMaterial, in: .capsule)
                             }.accessibilityLabel("Fit desktop").padding(8)
@@ -54,6 +52,7 @@ struct DesktopView: View {
                 }
             }
             .clipped()
+            .contentShape(.rect)
             .onChange(of: geo.size, initial: true) { _, size in
                 zoom = 1
                 pan = .zero
@@ -62,12 +61,14 @@ struct DesktopView: View {
             .onChange(of: zoom > 1 && model.actualControl ? model.pointer : nil) { _, pointer in
                 if let pointer { pan = fit.following(pointer).offset }
             }
-            .onChange(of: zoom) { _, level in updateSize(geo.size, zoom: level) }
+            .onChange(of: zoom) { _, level in
+                if level == 1 { pan = .zero }
+                updateSize(geo.size, zoom: level)
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { updateSize(geo.size, zoom: zoom) }
             }
         }
-        .background(.black)
     }
 
     private func updateSize(_ size: CGSize, zoom: CGFloat) {
