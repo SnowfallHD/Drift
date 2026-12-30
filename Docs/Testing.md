@@ -16,6 +16,23 @@ swift test --package-path Engine
 
 The Mac app is at `.build-artifacts/Derived/Build/Products/Release/Drift Host.app`. Keep a stable app location and signing identity for regular use. macOS may need you to reauthorize screen access after replacing an ad hoc build.
 
+## Widget signing
+
+The **Drift** scheme embeds **DriftWidgets**. Simulator and unsigned compilation checks work without registering developer resources. For a device, use the same team for both targets. In the iOS build settings choose a unique `DRIFT_APP_ID` for your team. The extension uses `$(DRIFT_APP_ID).Widgets`. [Register the App Group](https://developer.apple.com/documentation/xcode/configuring-app-groups) `group.$(DRIFT_APP_ID)`, enable it on both identifiers and refresh both provisioning profiles. Debug and Release use separate IDs by default.
+
+## Check Home and system activity
+
+- Rotate the laptop and switch finishes. Open Practice. During connection the laptop should turn and open, then zoom into the real desktop placement. A failed connection returns to Home. With Reduce Motion on, the transition is immediate once the desktop is ready.
+- Open **Session options → System activity**. In Practice each chart shows simulated data. Select all four cards. Closing the Duo hinge should dismiss the sheet and hide the desktop. Test the horizontal and vertical splits.
+- With an authorized test Mac, keep system sharing off and check the empty state. Enable it before starting sharing again. Check the values and sensor availability, disconnect and verify the timestamp. An unsaved connection should leave the widget unchanged.
+- Add small and medium widgets, edit the selected Mac and reading, then try both Lock Screen sizes. Verify device authentication on reconnect. Remove the pinned pairing. A stale shortcut should never choose a different Mac.
+
+<p align="center"><img src="Images/duo-activity.png" height="465" alt="Duo in tabletop mode with four simulated readings above the hinge and a larger power graph below"></p>
+
+The iPhone 17 simulator rendered both Home Screen sizes in the gallery. A medium widget was pinned to a fictional Mac, switched from CPU to Memory and checked against a second selected profile. Tapping its readings opened the correct timestamped activity view. Connect targeted the pinned fixture and rejected its invalid address. Removing the test profiles emptied the cache. The test widget was removed. The two Lock Screen layouts compiled and still need a device check.
+
+The simulator checks cover the turn and opening sequence into Practice, pointer movement, all four chart selections, iPhone landscape and the Duo cover, open screen and both fold directions. The sampler returned live Mac counters without screen capture. An authenticated loopback test sent a real sample through Drift’s packet format. It also verified that sampling stays off when the viewer lacks support or either side disables it. The combined host-to-phone system readings still need verification in an authorized session with both updated builds.
+
 ## Check the phone controls offline
 
 Open **Try the controls** without pairing a Mac. Repeat these checks on both the desktop and the trackpad. The Practice window shows the last button action, the number of clicks and the scroll total.

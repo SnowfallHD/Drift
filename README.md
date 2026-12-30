@@ -9,7 +9,7 @@
   &nbsp;&nbsp;
   <img src="Docs/Images/duo-practice.png" height="412" alt="Local practice desktop above the keyboard and trackpad on iPhone Duo">
 </p>
-<p align="center"><em>iPhone connection screen and iPhone Duo’s offline practice desktop.</em></p>
+<p align="center"><em>A sample saved Mac on iPhone and the offline practice desktop on Duo.</em></p>
 
 Drift takes its name from the way two pilots sync with their machine in *Pacific Rim*. On iPhone, swipe anywhere on the desktop or trackpad to steer the pointer. On Duo, bend the screen to bring up a keyboard below the desktop. Open it flat to get your whole screen back.
 
@@ -19,23 +19,45 @@ Drift takes its name from the way two pilots sync with their machine in *Pacific
 
 Open `Drift.xcodeproj` in Xcode 27.3. The project has two shared schemes and a local Swift package. The viewer targets iOS 17.4 or later. Automatic hinge behavior needs iOS 27.1 or later on Duo. The host targets macOS 14 or later.
 
-For a quick look, run **Drift** in the simulator and tap **Try the controls**. You can practice typing, clicking, scrolling, zooming and folding without a Mac connection.
+Run **Drift** in the simulator. Spin the laptop with a swipe, choose a finish, then tap **Try the controls** to open an offline desktop. With a Mac saved, find **Try the controls** in the ••• menu. Reduce Motion skips the opening animation. [Watch the transition into Practice](Docs/Images/drift-open.mp4).
 
 ### Pair with Drift Host
 
 1. Connect the iPhone and Mac to the same [Tailscale network](https://tailscale.com/download). Allow the intended phone to reach the Mac on TCP 58443 in your [tailnet policy](https://tailscale.com/docs/features/access-control/grants). Leave router port forwarding off.
 2. Run **Drift Host** on the Mac. Grant Screen Recording when you’re ready to share. For remote input, also grant Accessibility and turn on **Allow keyboard and pointer**. Follow any macOS prompt to reopen the app.
 3. Choose **Start sharing** → **Show pairing code**. Keep the window open and the Mac awake. The Mac’s screen stays visible locally.
-4. Run **Drift** on your iPhone. For device signing, select your own development team and a unique bundle ID if needed. You can keep a local team setting in the ignored `Config/Local.xcconfig` using `DEVELOPMENT_TEAM = YOUR_TEAM_ID`.
+4. Run **Drift** on your iPhone. For device signing, configure your team and [the shared widget App Group](Docs/Testing.md#widget-signing) for both iOS targets. You can keep a local team setting in the ignored `Config/Local.xcconfig` using `DEVELOPMENT_TEAM = YOUR_TEAM_ID`.
 5. Tap **Scan pairing code**, check the Mac’s displayed address and connect. For manual pairing, choose **Manual key** on the Mac and **Enter key manually** on iPhone. Treat the code like a password.
 
-**Remember this Mac** saves the key in the iPhone Keychain with device authentication. **Forget Mac** removes the local entry. **Revoke pairing** on the Mac stops sharing and invalidates all phones using that key.
+**Remember this Mac** saves the key in the iPhone Keychain with device authentication. When you have several saved Macs, select the name to switch between them. Tap the laptop or **Connect** to reconnect. Use **Forget** in the ••• menu to remove the local entry and its widget snapshot. **Revoke pairing** on the Mac stops sharing and invalidates all phones using that key.
 
 ### Use macOS Screen Sharing
 
 If your Mac already permits [VNC password access](https://support.apple.com/guide/remote-desktop/virtual-network-computing-access-and-control-apde0dd523e/mac), tap **Use Screen Sharing**. Enter its Tailscale IPv4 address or full [MagicDNS](https://tailscale.com/docs/features/magicdns) name ending in `.ts.net` and its separate VNC password. This route needs TCP 5900 and works without Drift Host.
 
 The legacy viewer accepts 1–8 printable ASCII characters. It never saves the password. Keep your Mac account password separate. This mode relies on Tailscale for transport protection, and macOS Screen Sharing may also listen on other networks. See [security and access boundaries](SECURITY.md).
+
+## System activity and widgets
+
+<p align="center">
+  <img src="Docs/Images/iphone-activity.png" height="412" alt="The Practice dashboard with four simulated readings and a CPU history chart">
+  &nbsp;&nbsp;
+  <img src="Docs/Images/iphone-widget.png" height="412" alt="A Drift widget pinned to a sample Mac showing Memory and the time of its last reading">
+</p>
+<p align="center"><em>Simulator previews with sample readings.</em></p>
+
+In **Drift Host**, turn on **Show system activity** before starting sharing. During a session, open **Session options → System activity**. Select a card for a closer look at up to 30 readings, about one minute. The Practice dashboard uses labeled sample data. [See the Duo layout](Docs/Images/duo-activity.png).
+
+- **CPU** shows the percentage of time all cores spent working over the sampling interval.
+- **Memory** estimates used physical memory from nonpurgeable anonymous pages, wired pages and compressed pages.
+- **Battery temp** shows battery pack temperature in °C. The detail view also reports the Mac’s system-wide thermal state.
+- **Power** shows the Mac’s total system load in watts when available. The detail view shows battery level and power source on supported hardware.
+
+Missing readings appear as a dash. Older hosts and Apple Screen Sharing do not send these readings.
+
+Save a Mac and open **System activity** from Home for the last reading. To add a widget, open the iPhone widget gallery and choose **Drift → Mac activity**. Edit the widget to pin a Mac and choose the featured reading. With no pin it follows the selected Mac. Tap to reconnect with device authentication. The medium widget also opens the activity view from the smaller readings. On the Lock Screen, choose the rectangular reading or the circular reconnect shortcut.
+
+Widget readings carry a timestamp. Drift requests an update at the first reading, about once a minute during a session and on disconnect. [WidgetKit schedules refreshes](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date). The widget never polls the Mac.
 
 ## Controls
 

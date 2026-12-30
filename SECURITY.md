@@ -28,6 +28,10 @@ Drift leaves the Mac’s built-in Screen Sharing settings untouched. The Mac may
 
 ## Data handling
 
+**Show system activity** is off by default. After authentication, a compatible viewer can receive aggregate CPU, memory, battery, thermal and power readings over the same connection. Coding activity has a separate switch. The last 30 system samples stay in session memory.
+
+For saved Macs, the app shares each local profile ID, display name and latest timestamped system reading with its WidgetKit extension in a device-protected App Group cache. The cache excludes keys, host address fields, desktop content and coding activity. Use a display name you are comfortable seeing on a widget. A widget may remain visible until iOS refreshes it. Forgetting a pairing removes its entry. Reconnection links accept only an existing local profile UUID, use the usual device authentication and tailnet checks, and never replace an active session.
+
 Drift keeps the current desktop frame in memory and clears it when you disconnect. It does not record desktop video, synchronize clipboards or send analytics. The optional [coding hook](Docs/Coding.md) stores a status summary on the Mac. Anyone viewing your desktop can still see whatever is visible in your apps.
 
 For a suspected security issue, use a private reporting channel to the maintainer. Omit live secrets, addresses, private screen contents and exploit details from public issues.
