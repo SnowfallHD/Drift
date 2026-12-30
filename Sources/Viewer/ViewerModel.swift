@@ -364,6 +364,16 @@ final class ViewerModel {
         emit(.input(.pointer(x: safe.x, y: safe.y, buttons: mask)))
     }
 
+    func coverDesktop() {
+        releasePointer()
+        modifiers = []
+        // Reopening creates a fresh viewport. Never resize the Mac to match the lid.
+        if viewport.display == nil || viewport.display == info?.selected {
+            resize?.cancel()
+            resize = nil
+        }
+    }
+
     func releasePointer() {
         if button != 0 { pointerTo(pointer) }
     }

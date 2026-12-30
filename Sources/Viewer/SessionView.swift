@@ -3,6 +3,7 @@ import RemoteCore
 
 struct SessionView: View {
     @Bindable var model: ViewerModel
+    @Environment(\.scenePhase) private var scenePhase
     @State private var systemKeyboard = false
     @State private var full = false
     @State private var lid = false
@@ -15,8 +16,15 @@ struct SessionView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                workspace(geo)
-                if model.phase == .connecting {
+                if lid {
+                    Cover(model: model) { lid = false }
+                } else {
+                    workspace(geo)
+                        .allowsHitTesting(model.phase != .connecting)
+                        .accessibilityHidden(model.phase == .connecting)
+                        .background { TextInput(model: model, visible: $systemKeyboard).frame(width: 1, height: 1) }
+                }
+                if !lid && model.phase == .connecting {
                     VStack(spacing: 15) {
                         SignalArt(pairing: true).frame(maxWidth: 335, maxHeight: 205)
                         Text("Connecting to \(model.name)").font(.headline).lineLimit(2)
@@ -25,26 +33,31 @@ struct SessionView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(DriftBackground())
                 }
-                if lid {
-                    Cover(model: model) { lid = false }
-                }
             }
-            .background { TextInput(model: model, visible: $systemKeyboard).frame(width: 1, height: 1) }
         }
         .background(Color.black.ignoresSafeArea())
         .statusBarHidden()
         .modifier(LidBehavior(isClosed: $lid))
         .onChange(of: lid) { _, closed in
-            if closed { model.releasePointer(); systemKeyboard = false; model.modifiers = [] }
+            if closed {
+                panel = nil
+                model.note = nil
+                systemKeyboard = false
+                model.coverDesktop()
+            }
         }
         .onChange(of: model.control) { _, allowed in if !allowed { systemKeyboard = false } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             systemKeyboard = false
         }
         .sheet(item: $panel) { item in
-            switch item {
-            case .activity: ActivityView(model: model)
-            case .help: Instructions()
+            if lid || scenePhase != .active {
+                Color.night.ignoresSafeArea()
+            } else {
+                switch item {
+                case .activity: ActivityView(model: model)
+                case .help: Instructions()
+                }
             }
         }
         .alert("Drift", isPresented: .init(get: { model.note != nil }, set: { if !$0 { model.note = nil } })) {
@@ -57,7 +70,7 @@ struct SessionView: View {
         let split = geo.division
         let horizontalFold = split.map { $0.width > $0.height } ?? false
         let mode: LayoutChoice = {
-            if systemKeyboard { return .desktop }
+            if systemKeyboard || (split == nil && (model.viewOnly || !model.control)) { return .desktop }
             if model.layout != .automatic { return model.layout }
             if split != nil { return .laptop }
             if size.width < 560 && size.height > size.width * 1.28 && model.control { return .pad }
@@ -106,7 +119,8 @@ struct SessionView: View {
                 Circle().fill(model.phase == .practice ? Color.amber : .signal).frame(width: 7, height: 7)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                    if !model.actualControl { Text("View only").foregroundStyle(.amber).font(.caption2) }
+                    if model.waitingForDisplay { Text("Updating…").foregroundStyle(.muted).font(.caption2) }
+                    else if !model.actualControl { Text("View only").foregroundStyle(.amber).font(.caption2) }
                     else if let latency = model.latency {
                         Text("\(latency) ms").font(.system(.caption2, design: .monospaced)).foregroundStyle(.muted)
                     }
@@ -121,8 +135,10 @@ struct SessionView: View {
                 .accessibilityLabel(systemKeyboard ? "Dismiss keyboard" : "Show keyboard")
                 .disabled(!model.actualControl)
             Menu {
-                Picker("Layout", selection: $model.layout) {
-                    ForEach(LayoutChoice.allCases, id: \.self) { item in Label(item.rawValue, systemImage: item.icon).tag(item) }
+                if model.control && !model.viewOnly {
+                    Picker("Layout", selection: $model.layout) {
+                        ForEach(LayoutChoice.allCases, id: \.self) { item in Label(item.rawValue, systemImage: item.icon).tag(item) }
+                    }
                 }
                 Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") {
                     model.layout = .desktop
@@ -206,11 +222,11 @@ private struct Cover: View {
         VStack(spacing: 10) {
             Spacer()
             DriftLogo().frame(width: 108).shadow(color: .signal.opacity(0.34), radius: 24)
-            Text(model.name).font(.headline).padding(.top, 14)
-            Text(model.phase == .practice ? "Local practice" : "Session connected").foregroundStyle(.muted).font(.subheadline)
+            Text("Drift").font(.headline).padding(.top, 14)
+            Text(model.phase == .practice ? "Local practice" : model.phase == .connecting ? "Connecting…" : "Session connected").foregroundStyle(.muted).font(.subheadline)
             Spacer()
             Button("Open desktop", action: resume).buttonStyle(DriftButton(quiet: true)).frame(maxWidth: 260)
-            Button("Disconnect") { model.disconnect() }.frame(height: 44)
+            Button("Disconnect") { model.disconnect() }.frame(height: 44).accessibilityIdentifier("cover.disconnect")
         }
         .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(LinearGradient(colors: [Color(white: 0.22), Color(white: 0.10), Color(white: 0.18)],

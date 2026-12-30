@@ -66,6 +66,10 @@ private final class Pattern {
                 starts += 1
                 let info = SessionInfo(size: size, displays: [.init(id: 1, name: "Test pattern")], selected: 1, canControl: true)
                 try await link.send(Packet(response: .ready(info)))
+                if starts == 1 {
+                    let activity = AgentStatus(id: "0000000000000001", tool: .codex, phase: .waiting, updated: .now)
+                    try await link.send(Packet(response: .activity([activity])))
+                }
             case .input(let event):
                 switch event {
                 case .pointer(let x, let y, let buttons):

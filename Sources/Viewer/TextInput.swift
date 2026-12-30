@@ -21,6 +21,8 @@ struct TextInput: UIViewRepresentable {
         var requested = false
         override var canBecomeFirstResponder: Bool { true }
         var hasText: Bool { true }
+        // Keystrokes can be destined for a password field on the Mac.
+        var isSecureTextEntry = true
         var autocorrectionType: UITextAutocorrectionType = .no
         var autocapitalizationType: UITextAutocapitalizationType = .none
         var smartQuotesType: UITextSmartQuotesType = .no
@@ -29,14 +31,16 @@ struct TextInput: UIViewRepresentable {
         var spellCheckingType: UITextSpellCheckingType = .no
         var keyboardAppearance: UIKeyboardAppearance = .dark
         func insertText(_ text: String) {
+            guard requested else { return }
             if text == "\n" { model?.key(.enter) } else { model?.type(text) }
         }
-        func deleteBackward() { model?.key(.backspace) }
+        func deleteBackward() { if requested { model?.key(.backspace) } }
         override func didMoveToWindow() {
             super.didMoveToWindow()
             if requested && window != nil { becomeFirstResponder() }
         }
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            guard requested else { return }
             var remaining = presses
             for press in presses {
                 guard let key = press.key else { continue }
