@@ -34,18 +34,26 @@ struct SystemActivityView: View {
                     Color.night.ignoresSafeArea()
                 } else if let last = readings.last {
                     GeometryReader { geo in
+                        let wide = geo.size.width >= 650 && geo.size.width > geo.size.height
+                        let tall = geo.size.width >= 550 && geo.size.height > geo.size.width
                         ScrollView {
                             VStack(alignment: .leading, spacing: compact ? 10 : 20) {
-                                header(last)
-                                let wide = geo.size.width >= 650 && !typeSize.isAccessibilitySize
-                                if wide {
+                                if wide && !typeSize.isAccessibilitySize {
+                                    header(last)
                                     HStack(alignment: .top, spacing: 18) {
                                         cards(last.sample)
                                         detail(last.sample)
                                     }
                                 } else {
-                                    cards(last.sample)
-                                    detail(last.sample)
+                                    // On a tall inner display, keep the readings above the
+                                    // hinge and give the selected trend the lower panel.
+                                    VStack(alignment: .leading, spacing: tall ? 10 : 20) {
+                                        header(last)
+                                        cards(last.sample, tall: tall)
+                                    }
+                                    .frame(minHeight: tall ? (geo.division?.maxY ?? geo.size.height / 2) : nil,
+                                           alignment: .top)
+                                    detail(last.sample, expanded: tall)
                                 }
                             }
                             .frame(maxWidth: 960).padding(compact ? 12 : 18).frame(maxWidth: .infinity)
@@ -97,7 +105,7 @@ struct SystemActivityView: View {
         }
     }
 
-    private func cards(_ sample: SystemSample) -> some View {
+    private func cards(_ sample: SystemSample, tall: Bool = false) -> some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2)
         return LazyVGrid(columns: columns, spacing: 12) {
             ForEach(MacMetric.allCases) { metric in
@@ -121,7 +129,8 @@ struct SystemActivityView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(compact ? 10 : 15)
+                    .padding(.horizontal, compact ? 10 : 15)
+                    .padding(.vertical, compact || tall ? 10 : 15)
                     .background(.deck, in: .rect(cornerRadius: 22))
                     .overlay {
                         RoundedRectangle(cornerRadius: 22)
@@ -135,14 +144,14 @@ struct SystemActivityView: View {
         }
     }
 
-    private func detail(_ sample: SystemSample) -> some View {
+    private func detail(_ sample: SystemSample, expanded: Bool = false) -> some View {
         let values = readings.compactMap { selected.value($0.sample) }
         return VStack(alignment: .leading, spacing: compact ? 10 : 14) {
             Label(selected.title, systemImage: selected.symbol)
                 .font(.headline).foregroundStyle(selected.color)
             if values.count > 1 {
                 MiniGraph(values: readings.map { selected.value($0.sample) }, tint: selected.color, grid: true)
-                    .frame(height: compact ? 75 : 115).accessibilityHidden(true)
+                    .frame(height: expanded ? 182 : (compact ? 75 : 115)).accessibilityHidden(true)
                 HStack {
                     Text("Low \(display(values.min()))")
                     Spacer()
