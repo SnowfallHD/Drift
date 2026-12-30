@@ -131,7 +131,7 @@ private struct PracticeDesktop: View {
                             }
                             Spacer(minLength: 0)
                             HStack(spacing: 24) {
-                                Label("\(model.clicks) clicks", systemImage: "cursorarrow.click.2")
+                                Label(model.clicks == 1 ? "1 click" : "\(model.clicks) clicks", systemImage: "cursorarrow.click.2")
                                 Label("Scroll \(model.practiceScroll)", systemImage: "arrow.up.and.down")
                             }.font(.system(size: 20, weight: .medium, design: .monospaced)).foregroundStyle(.signal)
                         }.padding(30).frame(height: 250)

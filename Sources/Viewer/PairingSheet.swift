@@ -15,6 +15,8 @@ struct PairingSheet: View {
     @State private var scanning = false
     @State private var failure: String?
     @State private var manual = false
+    @FocusState private var focus: Field?
+    private enum Field { case address, secret, name }
 
     var body: some View {
         NavigationStack {
@@ -27,36 +29,33 @@ struct PairingSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("VNC password").font(.headline)
                             SecureField("1–8 characters", text: $password)
-                                .textContentType(.password).padding(16).instrumentPanel(radius: 15)
+                                .textContentType(.password).keyboardType(.asciiCapable)
+                                .focused($focus, equals: .secret).submitLabel(.go).onSubmit(submit)
+                                .padding(16).instrumentPanel(radius: 15)
                                 .privacySensitive()
                         }
                         Label("This legacy connection relies on your tailnet for encryption. Use a separate VNC password. Drift won’t save it.", systemImage: "lock.shield")
                             .foregroundStyle(.muted).font(.footnote).fixedSize(horizontal: false, vertical: true)
-                        Button("Connect") {
-                            connect(.sharing(address: address.trimmingCharacters(in: .whitespacesAndNewlines), password: password), "Screen Sharing")
-                            password = ""
-                        }
-                        .buttonStyle(DriftButton()).disabled(address.isEmpty || !VNCPassword.valid(password))
+                        Button("Connect", action: submit).buttonStyle(DriftButton()).disabled(!canSubmit)
                     } else if let join {
                         Label(join.address.value, systemImage: "checkmark.circle.fill").foregroundStyle(.signal).monospacedDigit()
                         Text("Only connect if this address matches the one shown by Drift Host on your Mac.")
                             .foregroundStyle(.muted)
-                        TextField("Mac name", text: $alias).padding(16).instrumentPanel(radius: 15)
+                        TextField("Mac name", text: $alias)
+                            .focused($focus, equals: .name).submitLabel(.go).onSubmit(submit)
+                            .padding(16).instrumentPanel(radius: 15)
                         Toggle("Remember this Mac", isOn: $remember)
                         Text("A saved pairing requires Face ID or your device passcode to reconnect.").font(.footnote).foregroundStyle(.muted)
-                        Button("Connect") {
-                            let name = alias.trimmingCharacters(in: .whitespacesAndNewlines)
-                            connect(.host(join, remember: remember), name.isEmpty ? "My Mac" : String(name.prefix(48)))
-                        }.buttonStyle(DriftButton())
+                        Button("Connect", action: submit).buttonStyle(DriftButton())
                     } else {
                         Text("Open Drift Host on your Mac. Select **Start sharing**, then **Show pairing code**.")
                             .foregroundStyle(.muted).fixedSize(horizontal: false, vertical: true)
                         if manual {
                             addressField
                             SecureField("Pairing key", text: $password).textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .keyboardType(.asciiCapable).focused($focus, equals: .secret).submitLabel(.continue).onSubmit(submit)
                                 .privacySensitive().padding(16).instrumentPanel(radius: 15)
-                            Button("Continue") { accept("DRIFT1|\(address.trimmingCharacters(in: .whitespacesAndNewlines))|\(password)") }
-                                .buttonStyle(DriftButton()).disabled(address.isEmpty || password.isEmpty)
+                            Button("Continue", action: submit).buttonStyle(DriftButton()).disabled(!canSubmit)
                         } else {
                             Group {
                                 if scanning {
@@ -86,10 +85,20 @@ struct PairingSheet: View {
                 }
                 .frame(maxWidth: 440).padding(24).frame(maxWidth: .infinity)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(DriftBackground())
             .navigationTitle(legacy ? "Screen Sharing" : "Pair your Mac")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                if focus != nil {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(legacy || join != nil ? "Connect" : "Continue", action: submit)
+                            .accessibilityIdentifier("pair.submit")
+                            .disabled(!canSubmit)
+                    }
+                }
+            }
         }
     }
 
@@ -98,7 +107,31 @@ struct PairingSheet: View {
             Text("Tailscale address").font(.headline)
             TextField(legacy ? "100.x.y.z or full .ts.net name" : "100.x.y.z", text: $address)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
+                .focused($focus, equals: .address).submitLabel(.next).onSubmit { focus = .secret }
                 .padding(16).instrumentPanel(radius: 15)
+        }
+    }
+
+    private var trimmedAddress: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canSubmit: Bool {
+        join != nil || (!trimmedAddress.isEmpty && (legacy ? VNCPassword.valid(password) : !password.isEmpty))
+    }
+
+    private func submit() {
+        guard canSubmit else {
+            focus = trimmedAddress.isEmpty ? .address : .secret
+            if legacy && !trimmedAddress.isEmpty { failure = LinkError.vncPassword.localizedDescription }
+            return
+        }
+        focus = nil
+        if let join {
+            let name = alias.trimmingCharacters(in: .whitespacesAndNewlines)
+            connect(.host(join, remember: remember), name.isEmpty ? "My Mac" : String(name.prefix(48)))
+        } else if legacy {
+            connect(.sharing(address: trimmedAddress, password: password), "Screen Sharing")
+            password = ""
+        } else {
+            accept("DRIFT1|\(trimmedAddress)|\(password)")
         }
     }
 

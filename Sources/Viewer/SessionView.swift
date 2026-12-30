@@ -205,8 +205,11 @@ private struct LidBehavior: ViewModifier {
         #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
             content.onHingeChange { old, new in
-                if old.hinge != nil && new.hinge?.status == .closed { isClosed = true }
-                else if old.hinge?.status == .closed && new.hinge != nil { isClosed = false }
+                // Angle changes can keep arriving after the status becomes
+                // closed. They must not reopen the cover on the outer screen.
+                guard let from = old.hinge?.status, let to = new.hinge?.status, from != to else { return }
+                if to == .closed { isClosed = true }
+                else if from == .closed { isClosed = false }
             }
         } else { content }
         #else
