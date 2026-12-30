@@ -41,11 +41,12 @@ The legacy viewer accepts 1–8 printable ASCII characters. It never saves the p
 
 | Action | Gesture or control |
 | --- | --- |
-| Click or move | Tap the desktop or move one finger on the trackpad |
-| Secondary click | Tap with two fingers or tap the trackpad’s bottom-right corner |
-| Drag | Hold briefly, then move |
+| Move the pointer | Swipe on the desktop or trackpad. Lift and reposition your finger to keep moving |
+| Left-click | Tap anywhere on either surface to click at the pointer |
+| Right-click | Long-press or tap with two fingers |
+| Hold and drag | Tap, then quickly press and hold in the same spot. Move after the vibration and lift to release |
 | Scroll | Swipe with two fingers |
-| Inspect detail | Pinch the desktop, drag to pan, tap **Fit** to reset |
+| Inspect detail | Pinch the desktop. The view follows the pointer. In View only, swipe to pan. Tap **Fit** to reset |
 | Type a shortcut | Tap a modifier such as ⌘, then a key |
 | Change layout | Use **Layout** for Automatic, Desktop, Laptop, Trackpad or Full screen |
 | Exit full screen | Tap the top-right chevron |

@@ -209,7 +209,9 @@ struct Instructions: View {
                     Text("macOS may also expose Screen Sharing to other networks. Use Drift Host for a listener restricted to your tailnet.")
                 }
                 Section("Controls") {
-                    Text("Tap to click. Tap with two fingers for a secondary click. Hold and move to drag. Scroll with two fingers and pinch the desktop to zoom.")
+                    Text("Swipe on the desktop or trackpad to move the pointer. Tap anywhere to click at the pointer. Hold or tap with two fingers to right-click.")
+                    Text("To drag, tap once, then quickly press and hold in the same spot. Move after the vibration. Lift to release.")
+                    Text("Swipe with two fingers to scroll. Pinch the desktop to zoom. The view follows the pointer. In View only, swipe to pan.")
                     Text("Fold iPhone Duo halfway for the keyboard and trackpad. Open flat for the full desktop. Use Layout to switch manually.")
                     Text("Tap a modifier such as ⌘ before a key. For example, ⌘ then Space opens Spotlight.")
                 }

@@ -48,6 +48,8 @@ final class ViewerModel {
     var note: String?
     var practiceText = ""
     var clicks = 0
+    var practiceAction = ""
+    var leftButtonDown: Bool { button == 1 }
     var practiceScroll = 0
     var actualControl: Bool {
         control && !viewOnly && ((phase == .live && waitingSince == nil) || phase == .practice)
@@ -115,6 +117,7 @@ final class ViewerModel {
         control = true
         practiceText = ""
         clicks = 0
+        practiceAction = ""
         practiceScroll = 0
     }
 
@@ -366,8 +369,13 @@ final class ViewerModel {
         guard actualControl else { return }
         let safe = CGPoint(x: min(1, max(0, p.x)), y: min(1, max(0, p.y)))
         pointer = safe
-        if phase == .practice && mask != 0 && button == 0 {
-            clicks += 1
+        if phase == .practice {
+            if mask != 0 && button == 0 {
+                clicks += 1
+                practiceAction = mask == 4 ? "Right click" : "Holding"
+            } else if mask == 0 && button == 1 {
+                practiceAction = "Released"
+            }
         }
         button = mask
         emit(.input(.pointer(x: safe.x, y: safe.y, buttons: mask)))
@@ -387,9 +395,11 @@ final class ViewerModel {
         if button != 0 { pointerTo(pointer) }
     }
 
-    func click(_ point: CGPoint, right: Bool = false) {
-        pointerTo(point, mask: right ? 4 : 1)
-        pointerTo(point)
+    func click(right: Bool) {
+        guard actualControl, button == 0 else { return }
+        pointerTo(pointer, mask: right ? 4 : 1)
+        releasePointer()
+        if phase == .practice && !right { practiceAction = "Left click" }
     }
 
     func scroll(dx: Int, dy: Int) {

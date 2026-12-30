@@ -23,9 +23,19 @@ struct DesktopView: View {
                 }
                 .frame(width: fit.image.width, height: fit.image.height)
                 .position(x: fit.image.midX, y: fit.image.midY)
+                if model.actualControl {
+                    // The host video may arrive a frame or more after the input.
+                    // Keep the actual click target visible locally in the meantime.
+                    Circle().stroke(.black.opacity(0.62), lineWidth: 3)
+                        .overlay { Circle().stroke(Color.signal, lineWidth: 1.5) }
+                        .frame(width: 17, height: 17)
+                        .position(fit.position(of: model.pointer))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 PointerSurface(model: model, desktop: fit) { next in
                     zoom = next.zoom
-                    pan = next.offset
+                    pan = model.actualControl ? next.following(model.pointer).offset : next.offset
                 }
                 if zoom > 1 {
                     VStack {
@@ -48,6 +58,9 @@ struct DesktopView: View {
                 zoom = 1
                 pan = .zero
                 updateSize(size, zoom: 1)
+            }
+            .onChange(of: zoom > 1 && model.actualControl ? model.pointer : nil) { _, pointer in
+                if let pointer { pan = fit.following(pointer).offset }
             }
             .onChange(of: zoom) { _, level in updateSize(geo.size, zoom: level) }
             .onChange(of: scenePhase) { _, phase in
@@ -126,12 +139,12 @@ private struct PracticeDesktop: View {
                                 .font(.system(size: 33, weight: .medium, design: .rounded)).lineLimit(4)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if model.practiceText.isEmpty {
-                                Text("Tap to click or hold to drag.\nPinch the desktop to zoom.")
+                                Text("Swipe to move. Tap to click.\nHold to right-click. Tap then hold to drag.")
                                     .font(.system(size: 23)).lineSpacing(7).foregroundStyle(.muted)
                             }
                             Spacer(minLength: 0)
                             HStack(spacing: 24) {
-                                Label(model.clicks == 1 ? "1 click" : "\(model.clicks) clicks", systemImage: "cursorarrow.click.2")
+                                Label(model.clicks == 0 ? "0 clicks" : "\(model.practiceAction) · \(model.clicks)", systemImage: "cursorarrow.click.2")
                                 Label("Scroll \(model.practiceScroll)", systemImage: "arrow.up.and.down")
                             }.font(.system(size: 20, weight: .medium, design: .monospaced)).foregroundStyle(.signal)
                         }.padding(30).frame(height: 250)

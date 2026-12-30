@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// All touch mapping and drawing share this single aspect-fit transform.
+/// The desktop, pointer and zoom share a single aspect-fit transform.
 public struct DesktopFit: Equatable, Sendable {
     public let panel: CGSize
     public let source: CGSize
@@ -20,10 +20,22 @@ public struct DesktopFit: Equatable, Sendable {
         image = CGRect(x: (panel.width - w) / 2 + self.offset.width, y: (panel.height - h) / 2 + self.offset.height,
                        width: w, height: h)
     }
-    public func point(_ local: CGPoint, clamp: Bool = false) -> CGPoint? {
-        guard image.width > 0, image.height > 0, clamp || image.contains(local) else { return nil }
-        return CGPoint(x: max(0, min(1, (local.x - image.minX) / image.width)),
-                       y: max(0, min(1, (local.y - image.minY) / image.height)))
+
+    public func position(of pointer: CGPoint) -> CGPoint {
+        CGPoint(x: image.minX + pointer.x * image.width, y: image.minY + pointer.y * image.height)
+    }
+
+    /// Pan only at the edge. The initializer keeps the desktop inside its scroll limits.
+    public func following(_ pointer: CGPoint) -> Self {
+        guard zoom > 1 else { return self }
+        let point = position(of: pointer)
+        func correction(_ value: CGFloat, length: CGFloat) -> CGFloat {
+            let margin = min(24, length / 2)
+            return max(margin, min(length - margin, value)) - value
+        }
+        return Self(panel: panel, source: source, zoom: zoom,
+                    offset: CGSize(width: offset.width + correction(point.x, length: panel.width),
+                                   height: offset.height + correction(point.y, length: panel.height)))
     }
 
     public func magnified(by value: CGFloat, anchor: CGPoint) -> Self {

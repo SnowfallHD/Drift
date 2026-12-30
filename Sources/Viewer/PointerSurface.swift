@@ -6,7 +6,6 @@ struct PointerSurface: UIViewRepresentable {
     let model: ViewerModel
     var desktop: DesktopFit?
     var transform: ((DesktopFit) -> Void)?
-    var relative: Bool { desktop == nil }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> UIView {
@@ -14,20 +13,28 @@ struct PointerSurface: UIViewRepresentable {
         view.isMultipleTouchEnabled = true
         view.backgroundColor = .clear
         view.isAccessibilityElement = true
-        view.accessibilityLabel = relative ? "Trackpad" : "Mac desktop"
+        view.accessibilityLabel = desktop == nil ? "Trackpad" : "Mac desktop"
         view.accessibilityTraits = [.allowsDirectInteraction]
         context.coordinator.attach(view)
         return view
     }
-    func updateUIView(_ view: UIView, context: Context) { context.coordinator.owner = self }
+    func updateUIView(_ view: UIView, context: Context) {
+        context.coordinator.owner = self
+        if !model.actualControl { context.coordinator.cancel() }
+        view.accessibilityHint = model.actualControl
+            ? "Swipe to move the pointer. Tap to click, hold to right-click, or tap then hold to drag."
+            : "View only"
+    }
     static func dismantleUIView(_ view: UIView, coordinator: Coordinator) {
-        if coordinator.dragging { coordinator.owner.model.releasePointer() }
+        coordinator.cancel()
     }
 
     @MainActor
-    final class Coordinator: NSObject {
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var owner: PointerSurface
-        var dragging = false
+        private var lastTap: (location: CGPoint, time: ContinuousClock.Instant)?
+        private var holdAfterTap = false
+        private var dragging = false
         private var previous = CGPoint.zero
         private var scrolling = CGPoint.zero
         private var model: ViewerModel { owner.model }
@@ -42,17 +49,18 @@ struct PointerSurface: UIViewRepresentable {
             let scroll = UIPanGestureRecognizer(target: self, action: #selector(scrolled))
             scroll.minimumNumberOfTouches = 2
             scroll.maximumNumberOfTouches = 2
-            let drag = UILongPressGestureRecognizer(target: self, action: #selector(held))
-            drag.minimumPressDuration = 0.32
-            drag.allowableMovement = 8
+            let hold = UILongPressGestureRecognizer(target: self, action: #selector(held))
+            hold.minimumPressDuration = 0.4
+            hold.allowableMovement = 10
+            hold.delegate = self
             // A two-finger gesture must never click the remote desktop when
             // its fingers lift. Only one recognizer can send events per touch.
             right.require(toFail: scroll)
-            tap.require(toFail: drag)
-            for recognizer in [tap, right, move, scroll, drag] as [UIGestureRecognizer] {
+            tap.require(toFail: hold)
+            for recognizer in [tap, right, move, scroll, hold] as [UIGestureRecognizer] {
                 view.addGestureRecognizer(recognizer)
             }
-            if !owner.relative {
+            if owner.desktop != nil {
                 let pinch = UIPinchGestureRecognizer(target: self, action: #selector(zoom))
                 right.require(toFail: pinch)
                 tap.require(toFail: pinch)
@@ -60,13 +68,32 @@ struct PointerSurface: UIViewRepresentable {
             }
         }
 
+        // Decide at touch-down so the time spent holding never counts against
+        // the double-tap interval. A first tap still clicks without a delay.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            let p = touch.location(in: recognizer.view)
+            holdAfterTap = false
+            if let lastTap, lastTap.time.duration(to: .now) <= .milliseconds(320) {
+                holdAfterTap = hypot(lastTap.location.x - p.x, lastTap.location.y - p.y) <= 32
+            }
+            lastTap = nil
+            return model.actualControl
+        }
+
+        func cancel() {
+            lastTap = nil
+            holdAfterTap = false
+            if dragging {
+                dragging = false
+                model.releasePointer()
+            }
+        }
+
         @objc private func tapped(_ tap: UITapGestureRecognizer) {
-            guard tap.state == .ended, model.actualControl else { return }
-            let p = tap.location(in: tap.view)
-            let target = owner.relative ? model.pointer : owner.desktop?.point(p)
-            guard let target else { return }
-            let lowerRight = owner.relative && p.x > (tap.view?.bounds.width ?? 0) * 0.82 && p.y > (tap.view?.bounds.height ?? 0) * 0.76
-            model.click(target, right: tap.numberOfTouchesRequired == 2 || lowerRight)
+            guard tap.state == .ended, model.actualControl, !model.leftButtonDown else { return }
+            let secondary = tap.numberOfTouchesRequired == 2
+            lastTap = secondary ? nil : (tap.location(in: tap.view), .now)
+            model.click(right: secondary)
             UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.55)
         }
 
@@ -74,45 +101,50 @@ struct PointerSurface: UIViewRepresentable {
             guard let view = pan.view, pan.state == .began || pan.state == .changed else { return }
             let delta = pan.translation(in: view)
             pan.setTranslation(.zero, in: view)
-            if let fit = owner.desktop {
-                if fit.zoom > 1 {
-                    owner.transform?(DesktopFit(panel: fit.panel, source: fit.source, zoom: fit.zoom,
-                                               offset: CGSize(width: fit.offset.width + delta.x, height: fit.offset.height + delta.y)))
-                } else if let point = fit.point(pan.location(in: view)) { model.pointerTo(point) }
-            } else {
-                moveRelative(delta, in: view.bounds.size, button: 0)
+            if model.actualControl {
+                guard !model.leftButtonDown else { return }
+                // Scale by points per second so precision is independent of refresh rate.
+                let velocity = pan.velocity(in: view)
+                let gain = min(2.5, 0.5 + hypot(velocity.x, velocity.y) / 370)
+                moveRelative(delta, width: view.bounds.width, gain: gain)
+            } else if let fit = owner.desktop, fit.zoom > 1 {
+                owner.transform?(DesktopFit(panel: fit.panel, source: fit.source, zoom: fit.zoom,
+                                           offset: CGSize(width: fit.offset.width + delta.x, height: fit.offset.height + delta.y)))
             }
         }
 
-        private func moveRelative(_ delta: CGPoint, in size: CGSize, button: UInt8) {
-            let gain = min(2.8, 0.65 + hypot(delta.x, delta.y) / 5)
-            let reference = max(180, size.width)
+        private func moveRelative(_ delta: CGPoint, width: CGFloat, gain: CGFloat) {
+            let reference = max(215, min(460, width)) * (owner.desktop?.zoom ?? 1)
             let aspect = model.screenSize.width / max(1, model.screenSize.height)
             model.pointerTo(CGPoint(x: model.pointer.x + delta.x * gain / reference,
-                                    y: model.pointer.y + delta.y * gain * aspect / reference), mask: button)
+                                    y: model.pointer.y + delta.y * gain * aspect / reference), mask: dragging ? 1 : 0)
         }
 
         @objc private func held(_ press: UILongPressGestureRecognizer) {
-            guard let view = press.view else { return }
-            let p = press.location(in: view)
             switch press.state {
             case .began:
-                guard model.actualControl, let target = owner.relative ? model.pointer : owner.desktop?.point(p) else { return }
-                dragging = true
-                previous = p
-                model.pointerTo(target, mask: 1)
+                guard model.actualControl, !model.leftButtonDown else { return }
+                if holdAfterTap {
+                    previous = press.location(in: press.view)
+                    dragging = true
+                    model.pointerTo(model.pointer, mask: 1)
+                } else {
+                    model.click(right: true)
+                }
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             case .changed where dragging:
-                if let point = owner.desktop?.point(p, clamp: true) { model.pointerTo(point, mask: 1) }
-                else if owner.relative { moveRelative(CGPoint(x: p.x - previous.x, y: p.y - previous.y), in: view.bounds.size, button: 1) }
+                guard let view = press.view, model.leftButtonDown else { cancel(); return }
+                let p = press.location(in: view)
+                moveRelative(CGPoint(x: p.x - previous.x, y: p.y - previous.y), width: view.bounds.width, gain: 1.2)
                 previous = p
             case .cancelled, .ended, .failed:
-                if dragging { dragging = false; model.releasePointer() }
+                cancel()
             default: break
             }
         }
 
         @objc private func scrolled(_ pan: UIPanGestureRecognizer) {
+            guard model.actualControl, !model.leftButtonDown else { return }
             if pan.state == .began { scrolling = .zero }
             guard pan.state == .began || pan.state == .changed else { return }
             let d = pan.translation(in: pan.view)
