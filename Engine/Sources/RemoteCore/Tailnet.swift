@@ -122,9 +122,10 @@ public struct Tunnel: Sendable {
         return v4.filter { v6.contains($0.key) }
     }
 
-    public func require(_ parameters: NWParameters, port: NWEndpoint.Port = .any) {
+    func require(_ parameters: NWParameters) {
+        parameters.preferNoProxies = true
         parameters.requiredInterface = interface
-        parameters.requiredLocalEndpoint = .hostPort(host: .init(address.value), port: port)
+        parameters.requiredLocalEndpoint = .hostPort(host: .init(address.value), port: .any)
     }
 
     public func allows(_ path: NWPath?) -> Bool {

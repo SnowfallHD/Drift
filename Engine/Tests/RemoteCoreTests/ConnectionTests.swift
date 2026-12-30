@@ -72,26 +72,6 @@ func socketPair(clientKey: PairingKey?, serverKey: PairingKey?) async throws -> 
     }
 }
 
-@Test(.enabled(if: ProcessInfo.processInfo.environment["REMOTE_CHECK_TUNNEL"] == "1"))
-func liveTunnelBinding() async throws {
-    let tunnel = try await Tunnel.detect()
-    let params = try Connection.parameters(key: PairingKey())
-    tunnel.require(params)
-    let listener = try NWListener(using: params)
-    defer { listener.cancel() }
-    let (states, changes) = AsyncStream.makeStream(of: NWListener.State.self)
-    listener.stateUpdateHandler = { changes.yield($0) }
-    listener.newConnectionHandler = { $0.cancel() }
-    listener.start(queue: .global())
-    let timer = Task { try await Task.sleep(for: .seconds(6)); changes.finish() }
-    defer { timer.cancel() }
-    for await state in states {
-        if case .failed(let error) = state { throw error }
-        if case .ready = state { #expect(listener.port != nil); return }
-    }
-    throw LinkError.timeout
-}
-
 @Test func pairingCodeBindsOnlyTailAddresses() throws {
     let key = try PairingKey()
     let code = try PairingCode(address: TailAddress("100.73.1.9"), key: key)

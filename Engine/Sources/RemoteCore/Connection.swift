@@ -37,7 +37,7 @@ public final class Connection: Sendable {
     // RFC 7905, ECDHE_PSK_WITH_CHACHA20_POLY1305_SHA256. Require PSK on both peers.
     private static let suite: UInt16 = 0xCCAC
 
-    public static func parameters(key: PairingKey?) throws -> NWParameters {
+    package static func parameters(key: PairingKey?) throws -> NWParameters {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         tcp.enableKeepalive = true
@@ -64,8 +64,10 @@ public final class Connection: Sendable {
         self.init(socket: socket, tunnel: tunnel, paired: key != nil)
     }
 
-    public convenience init(incoming: NWConnection, tunnel: Tunnel) {
-        self.init(socket: incoming, tunnel: tunnel, paired: true)
+    // Only the Mac listener can supply a verified connection. It checks the
+    // remote tunnel socket before passing bytes to the system TLS listener.
+    package convenience init(accepted: NWConnection) {
+        self.init(socket: accepted, tunnel: nil, paired: true)
     }
 
     init(socket: NWConnection, tunnel: Tunnel?, paired: Bool) {

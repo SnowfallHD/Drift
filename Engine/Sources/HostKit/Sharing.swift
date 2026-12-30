@@ -10,6 +10,7 @@ public final class Sharing {
         case starting, ready, connected, stopped, failed(LinkError)
     }
     private var listener: NWListener?
+    private var ingress: TunnelListener?
     private var pending: [UUID: Connection] = [:]
     private var active: Connection?
     private var watch: Task<Void, Never>?
@@ -30,7 +31,7 @@ public final class Sharing {
     public func start() throws {
         guard listener == nil else { return }
         let parameters = try Connection.parameters(key: key)
-        tunnel.require(parameters, port: Connection.port)
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         let listener = try NWListener(using: parameters)
         self.listener = listener
         status(.starting)
@@ -39,8 +40,12 @@ public final class Sharing {
                 guard let self, let listener, self.listener === listener else { return }
                 switch state {
                 case .ready:
-                    self.running = true
-                    self.status(.ready)
+                    guard !self.running, let port = listener.port else { return }
+                    do {
+                        self.ingress = try TunnelListener(tunnel: self.tunnel, tlsPort: port.rawValue)
+                        self.running = true
+                        self.status(.ready)
+                    } catch { self.stop(reason: .connection) }
                 case .failed, .waiting:
                     self.stop(reason: .connection)
                 default: break
@@ -69,8 +74,8 @@ public final class Sharing {
     }
 
     private func accept(_ raw: NWConnection) async {
-        guard running, pending.count < 4 else { raw.cancel(); return }
-        let link = Connection(incoming: raw, tunnel: tunnel)
+        guard running, ingress?.owns(raw) == true, pending.count < 4 else { raw.cancel(); return }
+        let link = Connection(accepted: raw)
         let id = UUID()
         pending[id] = link
         defer {
@@ -101,6 +106,8 @@ public final class Sharing {
         running = false
         watch?.cancel()
         watch = nil
+        ingress?.stop()
+        ingress = nil
         listener?.cancel()
         listener = nil
         for link in pending.values { link.close() }

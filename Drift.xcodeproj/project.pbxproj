@@ -33,7 +33,7 @@
 		};
 		87E89ABB4C1C551FE08D355D /* Config */ = {
 			isa = PBXGroup;
-			children = ( 88C25F14524582E01C16BD72 /* Drift.xcconfig */, 20445A11D9C2EEBAC002647D /* Phone.xcconfig */, 3AA542882F56358DC2D952EE /* Mac.xcconfig */ );
+			children = ( 88C25F14524582E01C16BD72 /* Drift.xcconfig */, 20445A11D9C2EEBAC002647D /* Phone.xcconfig */, 3AA542882F56358DC2D952EE /* Mac.xcconfig */, 108F7639E21D5480B80B80C9 /* Phone.plist */ );
 			path = Config;
 			sourceTree = "<group>";
 		};
@@ -41,6 +41,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = text.xcconfig;
 			path = Drift.xcconfig;
+			sourceTree = "<group>";
+		};
+		108F7639E21D5480B80B80C9 /* Phone.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Phone.plist;
 			sourceTree = "<group>";
 		};
 		20445A11D9C2EEBAC002647D /* Phone.xcconfig */ = {
