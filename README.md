@@ -11,7 +11,7 @@
 </p>
 <p align="center"><em>iPhone connection screen and iPhone Duo’s offline practice desktop.</em></p>
 
-Drift takes its name from the way two pilots sync with their machine in *Pacific Rim*. On iPhone, use the desktop directly or slide a finger on the trackpad. On Duo, bend the screen to bring up a keyboard below the desktop. Open it flat to get your whole screen back.
+Drift takes its name from the way two pilots sync with their machine in *Pacific Rim*. On iPhone, swipe anywhere on the desktop or trackpad to steer the pointer. On Duo, bend the screen to bring up a keyboard below the desktop. Open it flat to get your whole screen back.
 
 **Developer preview · 0.1.0** — Build from source in Xcode. [See the live video tests and current limits](Docs/Testing.md).
 
@@ -39,11 +39,17 @@ The legacy viewer accepts 1–8 printable ASCII characters. It never saves the p
 
 ## Controls
 
+In landscape, the controls move to the side opposite the camera. The compact trackpad uses the space beside the desktop. In portrait, the picture fills the available width. Drift preserves the Mac’s proportions, so a different display shape can leave space on two sides.
+
+<p align="center"><img src="Docs/Images/iphone-landscape.png" width="690" alt="iPhone in landscape with the Practice desktop, narrow trackpad and session controls along the right edge"></p>
+
+The ring marks where a click will land. Once a swipe starts, you can rest your finger without clicking. Lift and press again to start a new hold.
+
 | Action | Gesture or control |
 | --- | --- |
 | Move the pointer | Swipe on the desktop or trackpad. Lift and reposition your finger to keep moving |
 | Left-click | Tap anywhere on either surface to click at the pointer |
-| Right-click | Long-press or tap with two fingers |
+| Right-click | Hold still for 0.4 seconds or tap with two fingers |
 | Hold and drag | Tap, then quickly press and hold in the same spot. Move after the vibration and lift to release |
 | Scroll | Swipe with two fingers |
 | Inspect detail | Pinch the desktop. The view follows the pointer. In View only, swipe to pan. Tap **Fit** to reset |

@@ -16,6 +16,33 @@ swift test --package-path Engine
 
 The Mac app is at `.build-artifacts/Derived/Build/Products/Release/Drift Host.app`. Keep a stable app location and signing identity for regular use. macOS may need you to reauthorize screen access after replacing an ad hoc build.
 
+## Check the phone controls offline
+
+Open **Try the controls** without pairing a Mac. Repeat these checks on both the desktop and the trackpad. The Practice window shows the last button action, the number of clicks and the scroll total.
+
+1. Swipe to move the pointer, then rest your finger for at least two seconds. Lift, touch again and start another swipe. Neither pause should add a click.
+2. Tap far from the pointer, including the lower-right corner of the pad. Expect one left-click at the unchanged pointer location.
+3. Lift, then press and hold still. Expect one right-click. Lifting must not add a left-click.
+4. Tap, then press again in the same spot within 0.4 seconds. Hold until the feedback changes to **Holding**. Move, then lift. Expect **Released**. The initial tap clicks immediately.
+5. Swipe with two fingers to scroll. Pinch the desktop and move the pointer to an edge. Check that the view follows it. Tap **Fit**. The click count should stay unchanged.
+6. Enable **View only**. Check that taps and holds have no effect, while pinch and pan still work. Restore control. Try both landscape directions, keyboard dismissal and full-screen exit.
+
+### Simulator measurements
+
+The table shows the fitted 16:10 Practice image in points. Each landscape check reached the first and last pixel rows. Portrait reached both outer pixel columns. The measurements exclude unused space around the image. Different Mac aspect ratios can change the results.
+
+| Device | Landscape desktop | Landscape with trackpad | Portrait with trackpad |
+| --- | ---: | ---: | ---: |
+| iPhone 17 | 643 × 402 | 643 × 402 | 402 × 251 |
+| iPhone 17e | 624 × 390 | 624 × 390 | 390 × 244 |
+
+<p>
+  <img src="Images/iphone-landscape.png" width="560" alt="iPhone 17 with the full-height Practice desktop beside the compact trackpad and rail">
+  <img src="Images/iphone-portrait.png" height="315" alt="iPhone 17e with the full-width Practice desktop above the trackpad">
+</p>
+
+The previous iPhone 17 layout showed 531 × 332 points in landscape and 353 × 220 with Trackpad selected. On Duo, verify the outer display, book and laptop positions, flat screen and closed cover independently. These checks use local Practice input. Confirm physical haptics and the Mac’s response separately.
+
 ## Generated video and input
 
 <p>
@@ -53,7 +80,7 @@ For a genuine remote test, use cellular on the phone and a separate network on t
 | --- | --- |
 | Native builds | arm64 iOS and macOS Release builds, ad hoc Mac signature and launch with sharing off |
 | Local routing | A simulated iPhone connected to the same Mac’s Tailscale address. A wrong key failed, a second phone was refused, and stopping the listener closed the session. |
-| iPhone | H.264 rendering, direct input, two-finger click and scroll, drag release, pinch with no click, 30 and 60 fps ceilings, rotation and full-screen exit |
+| iPhone | H.264 rendering and 30 and 60 fps ceilings on the original stream tests. Relative pointer, click, long press, drag release, scroll, pinch, rotation and full-screen exit in Practice |
 | Duo | Outer screen, open inner display, vertical and horizontal hinge layouts, keyboard, trackpad, activity sheet, closed cover and background disconnect |
 | Codec | 240 changing 1920 × 1080 frames encoded, transferred and decoded in 1.95 seconds in one local Release run. This synthetic measurement excludes screen capture, physical display timing and a remote network. |
 | Screen Sharing | RFB 3.889 negotiation with a synthetic peer, password challenge handling, compressed ZRLE and Raw display, pointer and key events, refusal of anonymous sessions |
