@@ -29,10 +29,19 @@ struct PointerSurface: UIViewRepresentable {
         coordinator.cancel()
     }
 
+    // Use the event timestamp even if a busy display delays UIKit callbacks.
+    private final class PrimaryTap: UITapGestureRecognizer {
+        private(set) var liftedAt: TimeInterval = 0
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            liftedAt = event.timestamp
+            super.touchesEnded(touches, with: event)
+        }
+    }
+
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var owner: PointerSurface
-        private var lastTap: (location: CGPoint, time: ContinuousClock.Instant)?
+        private var lastTap: (location: CGPoint, time: TimeInterval)?
         private var holdAfterTap = false
         private var dragging = false
         private var previous = CGPoint.zero
@@ -41,7 +50,7 @@ struct PointerSurface: UIViewRepresentable {
         init(_ parent: PointerSurface) { self.owner = parent }
 
         func attach(_ view: UIView) {
-            let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+            let tap = PrimaryTap(target: self, action: #selector(tapped))
             let right = UITapGestureRecognizer(target: self, action: #selector(tapped))
             right.numberOfTouchesRequired = 2
             let move = UIPanGestureRecognizer(target: self, action: #selector(moved))
@@ -73,8 +82,10 @@ struct PointerSurface: UIViewRepresentable {
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             let p = touch.location(in: recognizer.view)
             holdAfterTap = false
-            if let lastTap, lastTap.time.duration(to: .now) <= .milliseconds(320) {
-                holdAfterTap = hypot(lastTap.location.x - p.x, lastTap.location.y - p.y) <= 32
+            if let lastTap {
+                let gap = touch.timestamp - lastTap.time
+                let nearby = hypot(lastTap.location.x - p.x, lastTap.location.y - p.y) <= 32
+                holdAfterTap = nearby && (0...0.4).contains(gap)
             }
             lastTap = nil
             return model.actualControl
@@ -92,7 +103,7 @@ struct PointerSurface: UIViewRepresentable {
         @objc private func tapped(_ tap: UITapGestureRecognizer) {
             guard tap.state == .ended, model.actualControl, !model.leftButtonDown else { return }
             let secondary = tap.numberOfTouchesRequired == 2
-            lastTap = secondary ? nil : (tap.location(in: tap.view), .now)
+            lastTap = (tap as? PrimaryTap).map { ($0.location(in: $0.view), $0.liftedAt) }
             model.click(right: secondary)
             UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.55)
         }
