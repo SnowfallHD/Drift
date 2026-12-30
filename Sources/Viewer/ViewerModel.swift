@@ -35,6 +35,7 @@ final class ViewerModel {
     var saved: [SavedMac] = []
     var info: SessionInfo?
     var activities: [AgentStatus]?
+    private(set) var readings: [SystemReading] = []
     var latency: Int?
     var measuredFPS: Int?
     var quality: Quality = .balanced
@@ -169,6 +170,7 @@ final class ViewerModel {
         queue = continuation
         if screen == nil {
             viewport.quality = quality
+            viewport.wantsSystemActivity = true
             advertised = viewport
             continuation.yield(.start(version: Packet.version, stream: viewport))
         }
@@ -213,6 +215,10 @@ final class ViewerModel {
                     control = next.canControl
                     decoder = VideoDecoder()
                 case .activity(let updates): activities = Array(updates.prefix(16))
+                case .system(let sample):
+                    guard sample.valid else { throw LinkError.invalidMessage }
+                    readings.append(SystemReading(date: .now, sample: sample))
+                    if readings.count > 30 { readings.removeFirst() }
                 case .pong(let id):
                     guard let ping = pendingPing, id == ping.id else { continue }
                     pendingPing = nil
@@ -349,6 +355,7 @@ final class ViewerModel {
         phase = .home
         info = nil
         activities = nil
+        readings.removeAll()
         problem = nil
         note = nil
         measuredFPS = nil

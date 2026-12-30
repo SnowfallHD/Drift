@@ -47,6 +47,8 @@ public struct StreamRequest: Sendable, Equatable, Codable {
     public var display: UInt32?
     /// The unzoomed viewport determines desktop layout. Zoom changes video detail only.
     public var zoom: Double?
+    /// Only send the new response to viewers that can decode it. Absent in version 1 builds.
+    public var wantsSystemActivity: Bool?
     public init(width: Int, height: Int, refresh: Int, quality: Quality, display: UInt32? = nil) {
         self.width = width
         self.height = height
@@ -126,6 +128,7 @@ public enum Request: Codable, Equatable, Sendable {
 public enum Response: Codable, Equatable, Sendable {
     case ready(SessionInfo)
     case activity([AgentStatus])
+    case system(SystemSample)
     case pong(UInt64)
     case unavailable
     case busy

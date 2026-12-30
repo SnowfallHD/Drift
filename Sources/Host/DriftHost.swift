@@ -14,6 +14,7 @@ final class HostModel {
     var hasAccessibility = false
     var control = false
     var activity = false
+    var systemActivity = false
     var fitDisplay = false
     var showPairing = false
     var warning: String?
@@ -60,6 +61,7 @@ final class HostModel {
             code = PairingCode(address: tunnel.address, key: key)
             let allowControl = control && AXIsProcessTrusted()
             let shareActivity = activity
+            let shareSystem = systemActivity
             let shouldFit = fitDisplay
             let service = Sharing(tunnel: tunnel, key: key) { [weak self] next in
                 guard let self, self.generation == attempt else { return }
@@ -70,7 +72,8 @@ final class HostModel {
                     self.warning = error.localizedDescription
                 }
             } serve: { [weak self] link in
-                let session = DesktopSession(allowControl: allowControl, reportActivity: shareActivity, fitDisplay: shouldFit) {
+                let session = DesktopSession(allowControl: allowControl, reportActivity: shareActivity,
+                                             reportSystem: shareSystem, fitDisplay: shouldFit) {
                     self?.warning = "The display couldn’t be restored. Quit Drift Host to reset the temporary resolution."
                 }
                 try await session.run(link)
@@ -165,6 +168,9 @@ struct HostView: View {
                         Text("Temporarily resizes a single display. Windows may move.").font(.caption).foregroundStyle(.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    Toggle(isOn: $host.systemActivity) { Text("Show system activity").frame(maxWidth: .infinity, alignment: .leading) }
+                        .disabled(host.running)
+                        .help("Share CPU, memory, thermal and power readings during a session. Saved Macs can show the last reading in widgets.")
                     Toggle(isOn: $host.activity) { Text("Show coding activity").frame(maxWidth: .infinity, alignment: .leading) }.disabled(host.running)
                         .help("Share status from configured Codex and Claude Code hooks.")
                 }
