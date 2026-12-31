@@ -72,7 +72,7 @@ private final class Pattern {
                 }
             case .input(let event):
                 switch event {
-                case .pointer(let x, let y, let buttons):
+                case .pointer(let x, let y, let buttons, _):
                     cursor = CGPoint(x: x, y: y)
                     if !down && buttons != 0 {
                         clicks += 1

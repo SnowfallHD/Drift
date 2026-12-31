@@ -17,7 +17,7 @@ final class RemoteInput {
     func apply(_ input: Input, in bounds: CGRect) {
         guard input.valid, !bounds.isEmpty, AXIsProcessTrusted() else { return }
         switch input {
-        case .pointer(let x, let y, let buttons):
+        case .pointer(let x, let y, let buttons, let intent):
             let point = Self.point(x: x, y: y, bounds: bounds)
             let next: CGMouseButton? = buttons == 1 ? .left : (buttons == 4 ? .right : nil)
             location = point
@@ -25,7 +25,9 @@ final class RemoteInput {
                 release()
                 if let next {
                     let now = ProcessInfo.processInfo.systemUptime
-                    if let (last, button, time) = lastClick, button == next, now - time < NSEvent.doubleClickInterval,
+                    if let intent {
+                        clickCount = Int64(intent)
+                    } else if let (last, button, time) = lastClick, button == next, now - time < NSEvent.doubleClickInterval,
                        hypot(last.x - point.x, last.y - point.y) <= 5 {
                         clickCount = min(3, clickCount + 1)
                     } else { clickCount = 1 }

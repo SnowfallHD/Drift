@@ -24,3 +24,23 @@ import Foundation
     request.quality = .economy
     #expect(request.configuration(sourceWidth: 1440, sourceHeight: 900).fps == 30)
 }
+
+@Test func pointerClickCountsRemainCompatible() throws {
+    enum LegacyInput: Codable, Equatable {
+        case pointer(x: Double, y: Double, buttons: UInt8)
+    }
+    let old = LegacyInput.pointer(x: 0.5, y: 0.5, buttons: 1)
+    let encoder = JSONEncoder()
+    let decoder = JSONDecoder()
+    #expect(try decoder.decode(Input.self, from: encoder.encode(old)) == .pointer(x: 0.5, y: 0.5, buttons: 1))
+    for count: UInt8 in [1, 2, 3] {
+        let down = Input.pointer(x: 0.5, y: 0.5, buttons: 1, clickCount: count)
+        #expect(down.valid)
+        #expect(try decoder.decode(LegacyInput.self, from: encoder.encode(down)) == old)
+        let packet = try Packet(request: .input(down))
+        #expect(try decoder.decode(Request.self, from: packet.payload) == .input(down))
+    }
+    #expect(!Input.pointer(x: 0, y: 0, buttons: 0, clickCount: 1).valid)
+    #expect(!Input.pointer(x: 0, y: 0, buttons: 1, clickCount: 0).valid)
+    #expect(!Input.pointer(x: 0, y: 0, buttons: 1, clickCount: 4).valid)
+}

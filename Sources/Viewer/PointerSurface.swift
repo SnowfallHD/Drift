@@ -41,8 +41,8 @@ struct PointerSurface: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var owner: PointerSurface
-        private var lastTap: (location: CGPoint, time: TimeInterval)?
-        private var afterTap = false
+        private var lastTap: (location: CGPoint, time: TimeInterval, count: UInt8)?
+        private var tapCount: UInt8 = 1
         private var dragging = false
         private var previous = CGPoint.zero
         private var scrolling = CGPoint.zero
@@ -81,11 +81,11 @@ struct PointerSurface: UIViewRepresentable {
         // the double-tap interval. A first tap still clicks without a delay.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             let p = touch.location(in: recognizer.view)
-            afterTap = false
+            tapCount = 1
             if let lastTap {
                 let gap = touch.timestamp - lastTap.time
-                let nearby = hypot(lastTap.location.x - p.x, lastTap.location.y - p.y) <= 32
-                afterTap = nearby && (0...0.4).contains(gap)
+                let nearby = hypot(lastTap.location.x - p.x, lastTap.location.y - p.y) <= 16
+                if nearby && (0...0.22).contains(gap) { tapCount = min(3, lastTap.count + 1) }
             }
             lastTap = nil
             return model.actualControl
@@ -93,7 +93,7 @@ struct PointerSurface: UIViewRepresentable {
 
         func cancel() {
             lastTap = nil
-            afterTap = false
+            tapCount = 1
             if dragging {
                 dragging = false
                 model.releasePointer()
@@ -103,8 +103,8 @@ struct PointerSurface: UIViewRepresentable {
         @objc private func tapped(_ tap: UITapGestureRecognizer) {
             guard tap.state == .ended, model.actualControl, !model.leftButtonDown else { return }
             let secondary = tap.numberOfTouchesRequired == 2
-            lastTap = (tap as? PrimaryTap).map { ($0.location(in: $0.view), $0.liftedAt) }
-            model.click(right: secondary)
+            lastTap = (tap as? PrimaryTap).map { ($0.location(in: $0.view), $0.liftedAt, tapCount) }
+            model.click(right: secondary, count: tapCount)
             feedback(secondary ? .rigid : .light)
         }
 
@@ -114,7 +114,7 @@ struct PointerSurface: UIViewRepresentable {
 
         private func beginDrag() {
             dragging = true
-            model.pointerTo(model.pointer, mask: 1)
+            model.pointerTo(model.pointer, mask: 1, clickCount: 1)
             feedback(.heavy)
         }
 
@@ -122,7 +122,7 @@ struct PointerSurface: UIViewRepresentable {
             switch pan.state {
             case .began:
                 // Press at the old pointer location before applying the first pan delta.
-                if afterTap && model.actualControl && !model.leftButtonDown { beginDrag() }
+                if tapCount > 1 && model.actualControl && !model.leftButtonDown { beginDrag() }
             case .changed: break
             case .ended, .cancelled, .failed:
                 cancel()
@@ -156,7 +156,7 @@ struct PointerSurface: UIViewRepresentable {
             case .began:
                 guard model.actualControl, !model.leftButtonDown else { return }
                 previous = press.location(in: press.view)
-                if afterTap {
+                if tapCount > 1 {
                     beginDrag()
                 } else {
                     model.click(right: true)

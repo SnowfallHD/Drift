@@ -175,7 +175,7 @@ struct VNCInput {
         }
         func type(_ sym: UInt32) { key(sym, down: true); key(sym, down: false) }
         switch input {
-        case let .pointer(px, py, mask):
+        case let .pointer(px, py, mask, _):
             (x, y, buttons) = (px, py, mask)
             point(mask, px, py)
         case let .scroll(dx, dy):

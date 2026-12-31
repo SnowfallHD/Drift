@@ -437,7 +437,7 @@ final class ViewerModel {
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
-    func pointerTo(_ p: CGPoint, mask: UInt8 = 0) {
+    func pointerTo(_ p: CGPoint, mask: UInt8 = 0, clickCount: UInt8? = nil) {
         guard actualControl else { return }
         let safe = CGPoint(x: min(1, max(0, p.x)), y: min(1, max(0, p.y)))
         pointer = safe
@@ -450,7 +450,7 @@ final class ViewerModel {
             }
         }
         button = mask
-        emit(.input(.pointer(x: safe.x, y: safe.y, buttons: mask)))
+        emit(.input(.pointer(x: safe.x, y: safe.y, buttons: mask, clickCount: clickCount)))
     }
 
     func coverDesktop() {
@@ -467,11 +467,13 @@ final class ViewerModel {
         if button != 0 { pointerTo(pointer) }
     }
 
-    func click(right: Bool) {
+    func click(right: Bool, count: UInt8 = 1) {
         guard actualControl, button == 0 else { return }
-        pointerTo(pointer, mask: right ? 4 : 1)
+        pointerTo(pointer, mask: right ? 4 : 1, clickCount: right ? nil : count)
         releasePointer()
-        if phase == .practice && !right { practiceAction = "Left click" }
+        if phase == .practice && !right {
+            practiceAction = count == 3 ? "Triple click" : count == 2 ? "Double click" : "Left click"
+        }
     }
 
     func scroll(dx: Int, dy: Int) {

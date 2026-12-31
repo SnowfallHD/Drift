@@ -16,15 +16,17 @@ public enum Key: Sendable, Equatable, Codable {
 }
 
 public enum Input: Sendable, Equatable, Codable {
-    case pointer(x: Double, y: Double, buttons: UInt8)
+    // Older peers infer click count from arrival times. New viewers supply it on button down.
+    case pointer(x: Double, y: Double, buttons: UInt8, clickCount: UInt8? = nil)
     case scroll(dx: Int, dy: Int)
     case key(Key, Modifiers)
     case text(String)
 
     public var valid: Bool {
         switch self {
-        case let .pointer(x, y, buttons):
+        case let .pointer(x, y, buttons, count):
             (0...1).contains(x) && (0...1).contains(y) && [0, 1, 4].contains(buttons)
+                && (count.map { buttons == 1 && (1...3).contains($0) } ?? true)
         case let .scroll(x, y): (-2048...2048).contains(x) && (-2048...2048).contains(y)
         case .key(.character(let s), let m): s.count == 1 && s.utf8.count <= 32 && m.rawValue < 16
         case .key(_, let m): m.rawValue < 16
