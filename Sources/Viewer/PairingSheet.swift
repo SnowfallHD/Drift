@@ -210,7 +210,7 @@ struct Instructions: View {
                 }
                 Section("Controls") {
                     Text("Swipe on the desktop or trackpad to move the pointer. Tap anywhere to click at the pointer. Hold or tap with two fingers to right-click.")
-                    Text("To drag, tap once, then quickly press and hold in the same spot. Move after the vibration. Lift to release.")
+                    Text("After a right-click, keep sliding to move the pointer. To drag, tap once, touch down again nearby and move right away. Lift to release.")
                     Text("Swipe with two fingers to scroll. Pinch the desktop to zoom. The view follows the pointer. In View only, swipe to pan.")
                     Text("Fold iPhone Duo halfway for the keyboard and trackpad. Open flat for the full desktop. Use Layout to switch manually.")
                     Text("Tap a modifier such as ⌘ before a key. For example, ⌘ then Space opens Spotlight.")

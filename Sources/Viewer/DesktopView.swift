@@ -156,7 +156,7 @@ private struct PracticeDesktop: View {
                                 .font(.system(size: 33, weight: .medium, design: .rounded)).lineLimit(4)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if model.practiceText.isEmpty {
-                                Text("Swipe to move. Tap to click.\nHold to right-click. Tap then hold to drag.")
+                                Text("Swipe to move. Tap to click.\nHold to right-click. Tap then swipe to drag.")
                                     .font(.system(size: 23)).lineSpacing(7).foregroundStyle(.muted)
                             }
                             Spacer(minLength: 0)

@@ -22,7 +22,7 @@ struct PointerSurface: UIViewRepresentable {
         context.coordinator.owner = self
         if !model.actualControl { context.coordinator.cancel() }
         view.accessibilityHint = model.actualControl
-            ? "Swipe to move the pointer. Tap to click, hold to right-click, or tap then hold to drag."
+            ? "Swipe to move the pointer. Tap to click, hold to right-click and keep moving, or tap then swipe to drag."
             : "View only"
     }
     static func dismantleUIView(_ view: UIView, coordinator: Coordinator) {
@@ -42,7 +42,7 @@ struct PointerSurface: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var owner: PointerSurface
         private var lastTap: (location: CGPoint, time: TimeInterval)?
-        private var holdAfterTap = false
+        private var afterTap = false
         private var dragging = false
         private var previous = CGPoint.zero
         private var scrolling = CGPoint.zero
@@ -81,11 +81,11 @@ struct PointerSurface: UIViewRepresentable {
         // the double-tap interval. A first tap still clicks without a delay.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             let p = touch.location(in: recognizer.view)
-            holdAfterTap = false
+            afterTap = false
             if let lastTap {
                 let gap = touch.timestamp - lastTap.time
                 let nearby = hypot(lastTap.location.x - p.x, lastTap.location.y - p.y) <= 32
-                holdAfterTap = nearby && (0...0.4).contains(gap)
+                afterTap = nearby && (0...0.4).contains(gap)
             }
             lastTap = nil
             return model.actualControl
@@ -93,7 +93,7 @@ struct PointerSurface: UIViewRepresentable {
 
         func cancel() {
             lastTap = nil
-            holdAfterTap = false
+            afterTap = false
             if dragging {
                 dragging = false
                 model.releasePointer()
@@ -105,15 +105,35 @@ struct PointerSurface: UIViewRepresentable {
             let secondary = tap.numberOfTouchesRequired == 2
             lastTap = (tap as? PrimaryTap).map { ($0.location(in: $0.view), $0.liftedAt) }
             model.click(right: secondary)
-            UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.55)
+            feedback(secondary ? .rigid : .light)
+        }
+
+        private func feedback(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
+            UIImpactFeedbackGenerator(style: style).impactOccurred()
+        }
+
+        private func beginDrag() {
+            dragging = true
+            model.pointerTo(model.pointer, mask: 1)
+            feedback(.heavy)
         }
 
         @objc private func moved(_ pan: UIPanGestureRecognizer) {
-            guard let view = pan.view, pan.state == .began || pan.state == .changed else { return }
+            switch pan.state {
+            case .began:
+                // Press at the old pointer location before applying the first pan delta.
+                if afterTap && model.actualControl && !model.leftButtonDown { beginDrag() }
+            case .changed: break
+            case .ended, .cancelled, .failed:
+                cancel()
+                return
+            default: return
+            }
+            guard let view = pan.view else { return }
             let delta = pan.translation(in: view)
             pan.setTranslation(.zero, in: view)
             if model.actualControl {
-                guard !model.leftButtonDown else { return }
+                guard model.leftButtonDown == dragging else { return }
                 // Scale by points per second so precision is independent of refresh rate.
                 let velocity = pan.velocity(in: view)
                 let gain = min(2.5, 0.5 + hypot(velocity.x, velocity.y) / 370)
@@ -135,16 +155,19 @@ struct PointerSurface: UIViewRepresentable {
             switch press.state {
             case .began:
                 guard model.actualControl, !model.leftButtonDown else { return }
-                if holdAfterTap {
-                    previous = press.location(in: press.view)
-                    dragging = true
-                    model.pointerTo(model.pointer, mask: 1)
+                previous = press.location(in: press.view)
+                if afterTap {
+                    beginDrag()
                 } else {
                     model.click(right: true)
+                    feedback(.rigid)
                 }
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            case .changed where dragging:
-                guard let view = press.view, model.leftButtonDown else { cancel(); return }
+            case .changed:
+                // A right-click is already released. Continue tracking with no button down.
+                guard let view = press.view, model.actualControl, model.leftButtonDown == dragging else {
+                    cancel()
+                    return
+                }
                 let p = press.location(in: view)
                 moveRelative(CGPoint(x: p.x - previous.x, y: p.y - previous.y), width: view.bounds.width, gain: 1.2)
                 previous = p
