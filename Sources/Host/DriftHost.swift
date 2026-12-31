@@ -113,19 +113,82 @@ final class HostModel {
     }
 }
 
+// The listener and user-session observer must outlive the settings window.
+@MainActor
+final class HostDelegate: NSObject, NSApplicationDelegate {
+    let host = HostModel()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(sessionResigned(_:)),
+            name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+    }
+
+    @objc private func sessionResigned(_ notification: Notification) { host.stop() }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationWillTerminate(_ notification: Notification) { host.stop() }
+}
+
 @main
 struct DriftHostApp: App {
-    @State private var host = HostModel()
+    @NSApplicationDelegateAdaptor(HostDelegate.self) private var delegate
+
     var body: some Scene {
+        let host = delegate.host
         Window("Drift Host", id: "main") {
             HostView(host: host)
                 .preferredColorScheme(.dark)
-                .onDisappear { host.stop() }
-                .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidResignActiveNotification)) { _ in host.stop() }
-                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in host.stop() }
+                .onDisappear { host.showPairing = false }
         }
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
+
+        MenuBarExtra {
+            HostMenu(host: host)
+        } label: {
+            Image(nsImage: host.status == .connected ? Self.connected : Self.idle)
+                .accessibilityLabel("Drift Host, " + host.title)
+        }
+    }
+
+    private static let idle = icon(connected: false)
+    private static let connected = icon(connected: true)
+
+    private static func icon(connected: Bool) -> NSImage {
+        let size = NSSize(width: connected ? 27 : 20, height: 20)
+        let image = NSImage(size: size, flipped: true) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            DriftGlyph.draw(in: context, edge: 20)
+            if connected {
+                context.setFillColor(CGColor(gray: 0, alpha: 1))
+                context.fillEllipse(in: CGRect(x: 21, y: 7.5, width: 5, height: 5))
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+}
+
+private struct HostMenu: View {
+    let host: HostModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Text(host.title)
+        Divider()
+        Button("Show Drift Host") {
+            openWindow(id: "main")
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        if host.running {
+            Button("Stop Sharing") { host.stop() }
+        }
+        Divider()
+        Button("Quit Drift Host") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
     }
 }
 
@@ -199,7 +262,8 @@ struct HostView: View {
                             .font(.system(size: 43, weight: .light)).foregroundStyle(.signal).frame(height: 58)
                         Text(host.status == .connected ? (host.control ? "Remote control" : "View only") : "Pair your iPhone")
                             .font(.system(size: 20, weight: .semibold))
-                        Text(host.status == .connected ? "This iPhone is paired. Stop sharing to end its session." :
+                        Text(host.status == .connected ? "Closing this window keeps sharing on. Stop sharing from the Drift menu bar icon." :
+                              host.running ? "Scan the code to pair. Sharing stays on in the menu bar when you close this window." :
                               "Connect both devices to Tailscale. Start sharing, then scan the code in Drift.")
                             .foregroundStyle(.muted).multilineTextAlignment(.center).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                         if host.status != .connected {

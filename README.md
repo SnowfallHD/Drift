@@ -25,7 +25,7 @@ Run **Drift** in the simulator. Spin the laptop with a swipe, choose a finish, t
 
 1. Connect the iPhone and Mac to the same [Tailscale network](https://tailscale.com/download). Allow the intended phone to reach the Mac on TCP 58443 in your [tailnet policy](https://tailscale.com/docs/features/access-control/grants). Leave router port forwarding off.
 2. Run **Drift Host** on the Mac. Grant Screen Recording when you’re ready to share. For remote input, also grant Accessibility and turn on **Allow keyboard and pointer**. Follow any macOS prompt to reopen the app.
-3. Choose **Start sharing** → **Show pairing code**. Keep the window open and the Mac awake. The Mac’s screen stays visible locally.
+3. Choose **Start sharing** → **Show pairing code**. Keep the Mac awake. Closing the window leaves sharing active. Use the Drift menu bar icon to reopen the window, stop sharing or quit. A dot beside the icon indicates a connected iPhone. The Mac’s screen stays visible locally.
 4. Run **Drift** on your iPhone. For device signing, configure your team and [the shared widget App Group](Docs/Testing.md#widget-signing) for both iOS targets. You can keep a local team setting in the ignored `Config/Local.xcconfig` using `DEVELOPMENT_TEAM = YOUR_TEAM_ID`.
 5. Tap **Scan pairing code**, check the Mac’s displayed address and connect. For manual pairing, choose **Manual key** on the Mac and **Enter key manually** on iPhone. Treat the code like a password.
 
@@ -65,14 +65,15 @@ In landscape, the controls move to the side opposite the camera. The compact tra
 
 <p align="center"><img src="Docs/Images/iphone-landscape.png" width="690" alt="iPhone in landscape with the Practice desktop, narrow trackpad and session controls along the right edge"></p>
 
-The ring marks where a click will land. Once a swipe starts, you can rest your finger without clicking. Lift and press again to start a new hold.
+The ring marks where a click will land. Drift groups taps within 16 points of one another on the same surface. The updated Drift Host uses the phone’s click count. Older hosts and macOS Screen Sharing use their own timing. Once a swipe starts, you can rest your finger without clicking. Lift and press again to start a new hold.
 
 | Action | Gesture or control |
 | --- | --- |
 | Move the pointer | Swipe on the desktop or trackpad. Lift and reposition your finger to keep moving |
 | Left-click | Tap anywhere on either surface to click at the pointer |
-| Right-click | Hold still for 0.4 seconds or tap with two fingers |
-| Hold and drag | Tap, then quickly press and hold in the same spot. Move after the vibration and lift to release |
+| Double-click | Tap twice in the same spot. Start the second touch within 220 ms of lifting the first |
+| Right-click | Hold still for 0.4 seconds or tap with two fingers. Slide after the right-click to steer through the menu |
+| Hold and drag | Tap, touch down again in the same spot within 220 ms and move immediately or hold first. Lift to release |
 | Scroll | Swipe with two fingers |
 | Inspect detail | Pinch the desktop. The view follows the pointer. In View only, swipe to pan. Tap **Fit** to reset |
 | Type a shortcut | Tap a modifier such as ⌘, then a key |

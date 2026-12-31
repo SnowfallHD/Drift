@@ -33,14 +33,18 @@ The iPhone 17 simulator rendered both Home Screen sizes in the gallery. A medium
 
 The simulator checks cover the turn and opening sequence into Practice, pointer movement, all four chart selections, iPhone landscape and the Duo cover, open screen and both fold directions. The sampler returned live Mac counters without screen capture. An authenticated loopback test sent a real sample through Drift’s packet format. It also verified that sampling stays off when the viewer lacks support or either side disables it. The combined host-to-phone system readings still need verification in an authorized session with both updated builds.
 
+## Check the Mac menu bar
+
+With sharing active, click the red close button and confirm the listener stays up. Use the Drift menu bar icon to reopen the window. Pairing details should stay hidden. With a paired phone check the connection dot, then stop sharing from the menu with the window closed and verify the phone disconnects. Quit should remove the icon and close the listener. Reopening the app should start with sharing off.
+
 ## Check the phone controls offline
 
 Open **Try the controls** without pairing a Mac. Repeat these checks on both the desktop and the trackpad. The Practice window shows the last button action, the number of clicks and the scroll total.
 
 1. Swipe to move the pointer, then rest your finger for at least two seconds. Lift, touch again and start another swipe. Neither pause should add a click.
 2. Tap far from the pointer, including the lower-right corner of the pad. Expect one left-click at the unchanged pointer location.
-3. Lift, then press and hold still. Expect one right-click. Lifting must not add a left-click.
-4. Tap, then press again in the same spot within 0.4 seconds. Hold until the feedback changes to **Holding**. Move, then lift. Expect **Released**. The initial tap clicks immediately.
+3. Lift, then press and hold still. Expect one right-click with a crisp impact. Keep sliding without lifting. Only the pointer should move. Lifting must not add a click.
+4. Tap, touch down again within 220 ms and 16 points, then move immediately. Expect a heavier impact and **Released** on lift. Repeat with a stationary second press before moving. Two quick taps should show **Double click**. Repeat with a gap of 280 ms or a separation of 24 points. Expect independent clicks, and ordinary movement if the second contact swipes. The initial tap clicks immediately.
 5. Swipe with two fingers to scroll. Pinch the desktop and move the pointer to an edge. Check that the view follows it. Tap **Fit**. The click count should stay unchanged.
 6. Enable **View only**. Check that taps and holds have no effect, while pinch and pan still work. Restore control. Try both landscape directions, keyboard dismissal and full-screen exit.
 

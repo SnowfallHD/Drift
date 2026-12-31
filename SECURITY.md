@@ -18,7 +18,7 @@ The Mac keeps the secret in Keychain. An iPhone that remembers a Mac stores the 
 
 Screen Recording is required for the host. Keyboard and pointer input require both the host switch and macOS Accessibility permission. The viewer’s **View only** switch is an additional local safeguard. Leave control disabled on the host when view-only access is required.
 
-**Close lid** obscures the viewer while it stays connected. It does not lock either device. The Mac’s physical display remains visible. Disconnect before handing someone your phone. Closing Drift Host or stopping sharing ends its session.
+**Close lid** obscures the viewer while it stays connected. It does not lock either device. The Mac’s physical display remains visible. Disconnect before handing someone your phone. Closing the Drift Host window hides the pairing code and keeps sharing active. Use **Stop Sharing** or **Quit Drift Host** in the Drift menu bar menu to end sharing. Switching away from the active macOS user session also stops sharing.
 
 ## Screen Sharing
 
